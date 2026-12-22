@@ -147,6 +147,12 @@ def jellyfin() -> str:
         jf("POST", "/Startup/Complete")
         log("jellyfin: first-run wizard done")
     token = jf("POST", "/Users/AuthenticateByName", {"Username": JF_ADMIN, "Pw": password})["AccessToken"]
+    # TPCloud's own account: never on Jellyfin's sign-in screen.
+    me = jf("GET", "/Users/Me", token=token)
+    if not me["Policy"].get("IsHidden"):
+        policy = me["Policy"]
+        policy["IsHidden"] = True
+        jf("POST", f"/Users/{me['Id']}/Policy", policy, token=token)
 
     state = read_state()
     keys = jf("GET", "/Auth/Keys", token=token).get("Items", [])

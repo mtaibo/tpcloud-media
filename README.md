@@ -19,7 +19,10 @@ The module ships no indexers: which ones to use is each person's choice.
 - `tpcloud-module.json` says what TPCloud downloads (each app's official Linux build for arm64 or x86-64, checked by sha256), which processes it runs, the paths under `/media` and who may open each one.
 - `run.py` writes the settings TPCloud owns into each app's config before starting it: 127.0.0.1 and its own port, its URL base, sign-in left to TPCloud, a fixed API key, no self-updates.
 - `setup.py` runs after every start and only changes what isn't right yet: qBittorrent's folders, Sonarr and Radarr's library, download client and Jellyfin refresh, Prowlarr's links to both, and Jellyfin's first-run wizard and libraries.
-- `api/server.py` is the Media page's backend, behind TPCloud's sign-in.
+- `jellyfin.py` gives every TPCloud account a Jellyfin user of its own (random password, admin as in TPCloud, hidden from Jellyfin's sign-in screen, removed with the account).
+- `api/server.py` is the Media page's backend, behind TPCloud's sign-in: what to watch, search and ask for, downloads, posters through the server, and signing the browser, phones and TVs into Jellyfin.
+- `web-src/` is the Media page (Vue, built with TPCloud's own `web/ui`): Watch, Search, Downloads and Settings. Playing opens Jellyfin's own player, already signed in.
+- Jellyfin needs fontconfig and freetype, which servers often lack: the module brings Debian's (bookworm) and gives them to Jellyfin alone, so nothing gets installed on the system.
 
 Everything lives in one storage folder (by default `media/` on TPCloud's files disk, included in its backups): `downloads/` and `library/{movies,series}`, on the same disk so finished downloads are hard-linked into the library instead of copied. Jellyfin is reachable at home and over Tailscale only, never through the Cloudflare tunnel.
 

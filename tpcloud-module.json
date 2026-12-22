@@ -63,6 +63,6 @@
     "env": { "MEDIA_SECRETS": "sonarr={secret:sonarr},radarr={secret:radarr},prowlarr={secret:prowlarr},jellyfin={secret:jellyfin}" }
   },
   "backup": {
-    "exclude": ["jellyfin/cache", "jellyfin/log", "jellyfin/data/metadata", "sonarr/logs", "sonarr/MediaCover", "radarr/logs", "radarr/MediaCover", "prowlarr/logs"]
+    "exclude": ["cache", "jellyfin/cache", "jellyfin/log", "jellyfin/data/metadata", "sonarr/logs", "sonarr/MediaCover", "radarr/logs", "radarr/MediaCover", "prowlarr/logs"]
   }
 }

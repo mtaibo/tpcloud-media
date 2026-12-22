@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Publishes the module: tpcloud-module.tar.gz (the manifest and its files) and SHA256SUMS, as the
+# Publishes the module: tpcloud-module.tar.gz (the manifest, its scripts and the built Media page)
+# and SHA256SUMS, as the
 # GitHub release v<version> of the manifest. `tpcloud module add mtaibo/tpcloud-media` reads them.
 #
 #   ./release.sh           the version in tpcloud-module.json (must not be released yet)
@@ -9,7 +10,10 @@ cd "$(dirname "$0")"
 version="$(python3 -c 'import json; print(json.load(open("tpcloud-module.json"))["version"])')"
 [[ -z "$(git status --porcelain)" ]] || { echo "  ✗ commit everything first"; exit 1; }
 rm -rf dist && mkdir -p dist
-files=(tpcloud-module.json LICENSE common.py run.py setup.py api web)
+# The Media page, built against TPCloud's shared look (a tpcloud checkout beside this one, or
+# TPCLOUD_UI pointing at its web/ui).
+(cd web-src && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null)
+files=(tpcloud-module.json LICENSE common.py run.py setup.py jellyfin.py api web)
 tar --exclude=__pycache__ -czf dist/tpcloud-module.tar.gz "${files[@]}"
 (cd dist && (command -v sha256sum >/dev/null && sha256sum tpcloud-module.tar.gz || shasum -a 256 tpcloud-module.tar.gz) > SHA256SUMS)
 echo "  built dist/ for $version: $(cut -c1-16 dist/SHA256SUMS)…"

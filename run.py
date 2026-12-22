@@ -100,7 +100,10 @@ def arr(name: str, binary: str) -> None:
         "InstanceName": name.capitalize(),
     })
     args = [os.path.join(ARTIFACTS, name, binary), "-nobrowser", f"-data={home}"]
-    os.execve(args[0], args, app_env())
+    env = app_env()
+    # They read files' length with ffprobe (to tell samples from the real thing): Jellyfin's.
+    env["PATH"] = os.path.join(ARTIFACTS, "ffmpeg") + ":" + env.get("PATH", "")
+    os.execve(args[0], args, env)
 
 
 def qbittorrent() -> None:
