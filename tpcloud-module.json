@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "name": "media",
+  "title": "Media",
+  "description": "Films and series, from request to playing",
+  "version": "0.1.0",
+  "icon": "film",
+  "tint": "red",
+  "min_tpcloud": "0.11.1",
+  "artifacts": [
+    { "name": "jellyfin", "arch": "arm64", "strip": 1, "url": "https://repo.jellyfin.org/files/server/linux/stable/v12.4/arm64/jellyfin_12.4-arm64.tar.gz", "sha256": "88c81e58fabba2c58762b3cb626e0648a4127695e95d34b66ef57d4e96671de4" },
+    { "name": "jellyfin", "arch": "amd64", "strip": 1, "url": "https://repo.jellyfin.org/files/server/linux/stable/v12.4/amd64/jellyfin_12.4-amd64.tar.gz", "sha256": "e835e224571ac9186eed1d2239eeb0e972ab31eb61ade44594289afc94c15875" },
+    { "name": "ffmpeg", "arch": "arm64", "url": "https://repo.jellyfin.org/files/ffmpeg/linux/8.x/8.1.3-2/arm64/jellyfin-ffmpeg_8.1.3-2_portable_linuxarm64-gpl.tar.xz", "sha256": "6522585818059cc886363fb1dee86ac9b8579fec3b914337fb92974ef9eb9884" },
+    { "name": "ffmpeg", "arch": "amd64", "url": "https://repo.jellyfin.org/files/ffmpeg/linux/8.x/8.1.3-2/amd64/jellyfin-ffmpeg_8.1.3-2_portable_linux64-gpl.tar.xz", "sha256": "1df84d04c4322902dba81c290508cdf3d89524d210b9fe03154bea6c4e3bfbb6" },
+    { "name": "sonarr", "arch": "arm64", "strip": 1, "url": "https://github.com/Sonarr/Sonarr/releases/download/v4.0.20.3014/Sonarr.main.4.0.20.3014.linux-arm64.tar.gz", "sha256": "bd93f7f06b8cb940da0814106d1293df12bf9199af0514e95b893f0c603fc7b9" },
+    { "name": "sonarr", "arch": "amd64", "strip": 1, "url": "https://github.com/Sonarr/Sonarr/releases/download/v4.0.20.3014/Sonarr.main.4.0.20.3014.linux-x64.tar.gz", "sha256": "1fc48544b5a3401b2fc3df8d0642c1e6a73a28e41a351169edd9cd8f54770db5" },
+    { "name": "radarr", "arch": "arm64", "strip": 1, "url": "https://github.com/Radarr/Radarr/releases/download/v7.1.2.11103/Radarr.master.7.1.2.11103.linux-core-arm64.tar.gz", "sha256": "8abbbc5c2a06c29a1ba43819500a57d78bc79b0c104ad96c78051e618406c763" },
+    { "name": "radarr", "arch": "amd64", "strip": 1, "url": "https://github.com/Radarr/Radarr/releases/download/v7.1.2.11103/Radarr.master.7.1.2.11103.linux-core-x64.tar.gz", "sha256": "098be55e1fa51a23fb5aa3f8450df6c7e182b9369b02efdf214553349d429677" },
+    { "name": "prowlarr", "arch": "arm64", "strip": 1, "url": "https://github.com/Prowlarr/Prowlarr/releases/download/v3.2.1.5871/Prowlarr.master.3.2.1.5871.linux-core-arm64.tar.gz", "sha256": "4b2b644e2dc9be3bbed3492dc593c2c62b574df1b378b098701dd919accb31b8" },
+    { "name": "prowlarr", "arch": "amd64", "strip": 1, "url": "https://github.com/Prowlarr/Prowlarr/releases/download/v3.2.1.5871/Prowlarr.master.3.2.1.5871.linux-core-x64.tar.gz", "sha256": "70997b717873236879c997141d52d30f767aad8f5c0bdb230559262a7c675593" },
+    { "name": "qbittorrent", "arch": "arm64", "format": "file", "url": "https://github.com/userdocs/qbittorrent-nox-static/releases/download/release-5.3.1_v2.1.3/aarch64-qbittorrent-nox", "sha256": "49e6c3b60b5a6235c1d149d9a56ce0a0c2e34f9a6603cfa60b5ac71eb2cc3ad2" },
+    { "name": "qbittorrent", "arch": "amd64", "format": "file", "url": "https://github.com/userdocs/qbittorrent-nox-static/releases/download/release-5.3.1_v2.1.3/x86_64-qbittorrent-nox", "sha256": "ed7d36084fb8aaa58bb2183562aebd5965eb6f645199e784e7984c148cc9a6ad" },
+    { "name": "fontconfig", "arch": "arm64", "format": "deb", "url": "https://snapshot.debian.org/file/8245cb014c8bc5c5873015e96a7df3cb7c9bbd0d", "sha256": "4836d9deca824883f0de33d4f8f3718ba776c6e7c80cd7c418b5a0f86c009b9e" },
+    { "name": "fontconfig", "arch": "amd64", "format": "deb", "url": "https://snapshot.debian.org/file/c5a8afa622f1885bd515879720392f746f16d77c", "sha256": "16ee38d374e064f534116dc442b086ef26f9831f1c0af7e5fb4fe4512e700649" },
+    { "name": "freetype", "arch": "arm64", "format": "deb", "url": "https://snapshot.debian.org/file/8ce0be876b551b082022934f2b68cf2069b1f6a6", "sha256": "b8d32e54ebc9020637f8fa16b6afa64a5731e40845a6e01880d38d6f632237c9" },
+    { "name": "freetype", "arch": "amd64", "format": "deb", "url": "https://snapshot.debian.org/file/e2db3a59fc4b8b04458f11a772f2600d6d5d73ad", "sha256": "8043e479f73f29992d652e3f9dfe8b17f9780c7ea6330afe379ec5f9f188ac44" },
+    { "name": "expat", "arch": "arm64", "format": "deb", "url": "https://snapshot.debian.org/file/a34186abfd3bc377399016a40bf2bda43a1ebce8", "sha256": "25f67f09d3088ac28bbb69147a8bc13d5aa01321e7b255cc86f469200f2d5440" },
+    { "name": "expat", "arch": "amd64", "format": "deb", "url": "https://snapshot.debian.org/file/81355d7e2a2e0264f7400ff3dfdf0a4260f7ac57", "sha256": "ab185e13e7c2d81f727424f3d9df1437ddf514ecff897783f02d736d98979ee6" },
+    { "name": "png", "arch": "arm64", "format": "deb", "url": "https://snapshot.debian.org/file/b9100f047d1610ec0c5274b27472c1ae5c253e28", "sha256": "9fa66d01197efe73f44ed566a3bffbb476675826326e9c32ffa80b29495de482" },
+    { "name": "png", "arch": "amd64", "format": "deb", "url": "https://snapshot.debian.org/file/7e50503e6d372276727be2915fd404c91b478b17", "sha256": "940b91d40d51c825de7f7aa133aecff1ffa25a91f12cb6aa6926c9ad55cd640c" },
+    { "name": "brotli", "arch": "arm64", "format": "deb", "url": "https://snapshot.debian.org/file/25131b8561aaf7e2bad7ac7adf1b4634d3c912ee", "sha256": "131e62b9708da9aea88be990d275cb5c7b119e40beccf174c23ac8dc7246bb0f" },
+    { "name": "brotli", "arch": "amd64", "format": "deb", "url": "https://snapshot.debian.org/file/748f5d0796d7560856e9597bcf7e9a392a729711", "sha256": "e27b3d655fa6fadd7a56f706687e94573c0af68b7d6df394a32a381a3a6c6d8b" }
+  ],
+  "storage": [
+    {
+      "name": "media",
+      "default": "{files}/media",
+      "backup": true,
+      "dirs": ["downloads/incomplete", "downloads/complete", "library/movies", "library/series"]
+    }
+  ],
+  "services": [
+    { "name": "jellyfin", "command": "{python}", "args": ["-I", "{code}/run.py", "jellyfin"] },
+    { "name": "sonarr", "command": "{python}", "args": ["-I", "{code}/run.py", "sonarr"], "env": { "MEDIA_KEY": "{secret:sonarr}" } },
+    { "name": "radarr", "command": "{python}", "args": ["-I", "{code}/run.py", "radarr"], "env": { "MEDIA_KEY": "{secret:radarr}" } },
+    { "name": "prowlarr", "command": "{python}", "args": ["-I", "{code}/run.py", "prowlarr"], "env": { "MEDIA_KEY": "{secret:prowlarr}" } },
+    { "name": "qbittorrent", "command": "{python}", "args": ["-I", "{code}/run.py", "qbittorrent"] },
+    { "name": "api", "command": "{python}", "args": ["-I", "{code}/api/server.py"], "env": { "MEDIA_SECRETS": "sonarr={secret:sonarr},radarr={secret:radarr},prowlarr={secret:prowlarr},jellyfin={secret:jellyfin}" } }
+  ],
+  "routes": [
+    { "path": "/jellyfin", "service": "jellyfin", "auth": "public", "tunnel": false, "strip": false,
+      "csp": "default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' wss: ws:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+    { "path": "/sonarr", "service": "sonarr", "auth": "admin", "strip": false },
+    { "path": "/radarr", "service": "radarr", "auth": "admin", "strip": false },
+    { "path": "/prowlarr", "service": "prowlarr", "auth": "admin", "strip": false },
+    { "path": "/qbittorrent", "service": "qbittorrent", "auth": "admin", "strip": "route" },
+    { "path": "/api", "service": "api" }
+  ],
+  "web": "web",
+  "setup": {
+    "command": "{python}",
+    "args": ["-I", "{code}/setup.py"],
+    "env": { "MEDIA_SECRETS": "sonarr={secret:sonarr},radarr={secret:radarr},prowlarr={secret:prowlarr},jellyfin={secret:jellyfin}" }
+  },
+  "backup": {
+    "exclude": ["jellyfin/cache", "jellyfin/log", "jellyfin/data/metadata", "sonarr/logs", "sonarr/MediaCover", "radarr/logs", "radarr/MediaCover", "prowlarr/logs"]
+  }
+}
