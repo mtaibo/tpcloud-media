@@ -87,6 +87,45 @@ def arr_app(app: str, kind: str, category: str, category_field: str) -> None:
         arr(app, "PUT", f"/config/naming/{naming['id']}", naming)
 
 
+def adopt(app: str, kind: str) -> None:
+    """Folders already in the library (a library brought along, films copied by hand) that Radarr or
+    Sonarr don't know: looked up by their «Title (Year)» name and added as they are, nothing searched
+    for or downloaded again."""
+    import re
+    folder = library(kind)
+    try:
+        names = sorted(n for n in os.listdir(folder) if os.path.isdir(os.path.join(folder, n)))
+    except OSError:
+        return
+    what = "movie" if app == "radarr" else "series"
+    known = {i["path"].rstrip("/") for i in arr(app, "GET", f"/{what}")}
+    for name in names:
+        path = os.path.join(folder, name)
+        if path in known:
+            continue
+        m = re.match(r"^(.*?)\s*\((\d{4})\)", name)
+        title, year = (m.group(1), int(m.group(2))) if m else (name, None)
+        try:
+            found = arr(app, "GET", f"/{what}/lookup?term={urllib.parse.quote(title)}")
+        except HTTPError:
+            continue
+        pick = next((f for f in found if year is None or f.get("year") == year), None)
+        if not pick or pick.get("id"):
+            log(f"{app}: couldn't match {name}")
+            continue
+        profiles = arr(app, "GET", "/qualityprofile")
+        pick.update(path=path, qualityProfileId=next((p["id"] for p in profiles if p["name"] == "HD-1080p"), profiles[0]["id"]), monitored=True)
+        if app == "radarr":
+            pick.update(minimumAvailability="released", addOptions={"searchForMovie": False})
+        else:
+            pick.update(seasonFolder=True, addOptions={"searchForMissingEpisodes": False, "monitor": "existing"})
+        try:
+            arr(app, "POST", f"/{what}", pick)
+            log(f"{app}: adopted {name}")
+        except HTTPError as e:
+            log(f"{app}: couldn't adopt {name}: {e}")
+
+
 def jellyfin_connect(app: str, jf_key: str) -> None:
     """Sonarr/Radarr's «Emby / Jellyfin» connection: a library refresh after every import."""
     existing = [n for n in arr(app, "GET", "/notification") if n["implementation"] == "MediaBrowser"]
@@ -188,6 +227,8 @@ def main() -> None:
     key = jellyfin()
     for app in ("radarr", "sonarr"):
         jellyfin_connect(app, key)
+    adopt("radarr", "movies")
+    adopt("sonarr", "series")
     log("media: everything is wired")
 
 

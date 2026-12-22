@@ -3,7 +3,7 @@
   "name": "media",
   "title": "Media",
   "description": "Films and series, from request to playing",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "icon": "film",
   "tint": "red",
   "min_tpcloud": "0.11.1",
