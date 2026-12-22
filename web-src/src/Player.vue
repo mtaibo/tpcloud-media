@@ -304,13 +304,21 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
         safePlay()
       }, { once: true })
     } else if (source.TranscodingUrl) {
-      const reasons = (new URL(jfUrl(source.TranscodingUrl), location.origin).searchParams.get('TranscodeReasons') || '').split(',').filter(Boolean)
+      const parsedHls = new URL(jfUrl(source.TranscodingUrl), location.origin)
+      const reasons = (parsedHls.searchParams.get('TranscodeReasons') || '').split(',').filter(Boolean)
       const remuxOnly = reasons.length > 0 && reasons.every(r => ['ContainerNotSupported', 'AudioCodecNotSupported', 'AudioChannelsNotSupported', 'AudioBitrateNotSupported', 'VideoCodecTagNotSupported'].includes(r))
       streamMode.value = remuxOnly ? 'Remux' : 'Transcode'
       loadingText.value = remuxOnly
         ? t('Opening video…', 'Abriendo vídeo…')
         : t('Adapting video for this browser…', 'Adaptando vídeo para este navegador…')
-      const hlsUrl = jfUrl(source.TranscodingUrl)
+      // Jellyfin's CanStreamCopyVideo refuses `-c:v copy` whenever `VideoBitrate` is in the HLS URL
+      // and the source video stream has no per-stream BitRate (standard on Blu-ray .m2ts files).
+      const videoStream = streams.find(s => s.Type === 'Video')
+      const missingStreamBitrate = !(videoStream?.BitRate > 0) || ['m2ts', 'ts', 'mpegts'].includes((source.Container || '').toLowerCase())
+      if (bitrate >= 140_000_000 && !forceH264Fallback && missingStreamBitrate) {
+        parsedHls.searchParams.delete('VideoBitrate')
+      }
+      const hlsUrl = parsedHls.pathname + parsedHls.search
       if (preferNativeHls(v)) {
         v.src = hlsUrl
         attachSubtitles(subtitleTracks.value, source.Id, jfSession.token)
