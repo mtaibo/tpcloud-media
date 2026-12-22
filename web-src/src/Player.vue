@@ -305,7 +305,7 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
       }, { once: true })
     } else if (source.TranscodingUrl) {
       const reasons = (new URL(jfUrl(source.TranscodingUrl), location.origin).searchParams.get('TranscodeReasons') || '').split(',').filter(Boolean)
-      const remuxOnly = reasons.length > 0 && reasons.every(r => ['ContainerNotSupported', 'AudioCodecNotSupported', 'AudioChannelsNotSupported', 'AudioBitrateNotSupported'].includes(r))
+      const remuxOnly = reasons.length > 0 && reasons.every(r => ['ContainerNotSupported', 'AudioCodecNotSupported', 'AudioChannelsNotSupported', 'AudioBitrateNotSupported', 'VideoCodecTagNotSupported'].includes(r))
       streamMode.value = remuxOnly ? 'Remux' : 'Transcode'
       loadingText.value = remuxOnly
         ? t('Opening video…', 'Abriendo vídeo…')
@@ -325,18 +325,21 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
         if (!Hls.isSupported()) {
           throw new Error(t('This browser doesn’t support HLS video playback.', 'Este navegador no soporta reproducción de vídeo HLS.'))
         }
-        // enableWorker: false keeps playback compliant with TPCloud's strict `script-src 'self'` CSP.
-        // autoStartLoad: false avoids transcoding segment 0 before jumping to a resume timestamp.
+        // Keep MSE SourceBuffer well below browser quota (~150 MB) on high-bitrate 4K Blu-ray remuxes,
+        // and pass `videoPreference: { preferHDR: true }` (matching Jellyfin Web) so hls.js picks the
+        // HDR HEVC remux variant instead of Jellyfin's SDR H.264 `AllowVideoStreamCopy=false` fallback.
+        const highBitrate = bitrate >= 25_000_000
         hls = new Hls({
           enableWorker: false,
           autoStartLoad: false,
           lowLatencyMode: false,
+          videoPreference: { preferHDR: true },
           manifestLoadingTimeOut: 20_000,
           levelLoadingTimeOut: 20_000,
           fragLoadingTimeOut: 45_000,
-          maxBufferLength: 24,
-          maxMaxBufferLength: 60,
-          backBufferLength: 30,
+          maxBufferLength: highBitrate ? 6 : 20,
+          maxMaxBufferLength: highBitrate ? 12 : 30,
+          backBufferLength: highBitrate ? 10 : 15,
           xhrSetup: xhr => {
             xhr.setRequestHeader('Authorization', `MediaBrowser Client="TPCloud Media", Device="Web", DeviceId="${jfSession.device_id}", Version="2.0", Token="${jfSession.token}"`)
           },
@@ -346,6 +349,15 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
           hls.startLoad(pendingStart > 1 ? pendingStart : -1)
           attachSubtitles(subtitleTracks.value, source.Id, jfSession.token)
           safePlay()
+        })
+        hls.on(Hls.Events.LEVEL_LOADING, (_, data) => {
+          if (stopped || mine !== loadSeq) return
+          const url = data?.url || ''
+          if (/AllowVideoStreamCopy=false/i.test(url)) {
+            streamMode.value = 'Transcode'
+          } else if (remuxOnly) {
+            streamMode.value = 'Remux'
+          }
         })
         hls.on(Hls.Events.ERROR, (_, data) => {
           if (stopped || mine !== loadSeq || !data.fatal) return

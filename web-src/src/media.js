@@ -65,23 +65,32 @@ export function preferNativeHls(video) {
 
 export function detectHevcSupport(video) {
   const v = video || document.createElement('video')
-  // Match Jellyfin 12.4 web's own HEVC probes (canPlayType returns "maybe" or "probably") plus MSE.
-  const canPlay = [
+  const probes = [
+    'video/mp4; codecs="hvc1.2.4.L150.B0"',
+    'video/mp4; codecs="hvc1.2.4.L153.B0"',
+    'video/mp4; codecs="hev1.2.4.L150.B0"',
+    'video/mp4; codecs="hvc1.2.4.L153"',
+    'video/mp4; codecs="hvc1.1.6.L120.B0"',
     'video/mp4; codecs="hvc1.1.L120"',
     'video/mp4; codecs="hev1.1.L120"',
-    'video/mp4; codecs="hvc1.1.0.L120"',
-    'video/mp4; codecs="hev1.1.0.L120"',
-    'video/mp4; codecs="hvc1.2.4.L153"',
-    'video/mp4; codecs="hvc1.1.6.L93.B0"',
   ]
+  if (preferNativeHls(v)) {
+    return probes.some(p => Boolean(v.canPlayType(p).replace(/no/, '')))
+  }
   const mse = typeof MediaSource !== 'undefined' && typeof MediaSource.isTypeSupported === 'function'
-  return canPlay.some(p => Boolean(v.canPlayType(p).replace(/no/, '')) || (mse && MediaSource.isTypeSupported(p)))
+  if (mse) {
+    // Windows Firefox reports inaccurate HEVC support in MSE/MediaCapabilities (hls.js #7046).
+    if (/\(Windows.+Firefox\//i.test(navigator.userAgent)) return false
+    return probes.some(p => MediaSource.isTypeSupported(p))
+  }
+  return probes.some(p => Boolean(v.canPlayType(p).replace(/no/, '')))
 }
 
 export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 = false } = {}) {
   const v = video || document.createElement('video')
   const ua = navigator.userAgent
   const isFirefox = /Firefox\//.test(ua)
+  const isSafari = preferNativeHls(v)
   const canHevc = !forceH264 && detectHevcSupport(v)
 
   const mp4Video = ['h264']
@@ -94,11 +103,22 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
   if (!isFirefox && v.canPlayType('audio/mp4; codecs="ec-3"').replace(/no/, '')) mp4Audio.push('eac3')
 
   // Allow HEVC in fMP4 HLS whenever the browser supports hardware HEVC decoding so Jellyfin
-  // remuxes 4K HDR with `-c:v copy` (~19x real-time on Pi 5) instead of CPU transcoding (<0.7x).
+  // remuxes 4K HDR with `-c:v copy` (~55-75x real-time on Pi 5) instead of CPU transcoding (<0.8x).
   const hlsVideo = canHevc ? 'hevc,h264' : 'h264'
 
-  const maxTranscodeW = maxBitrate <= 5_000_000 ? '1280' : '1920'
-  const maxTranscodeH = maxBitrate <= 5_000_000 ? '720' : '1080'
+  // Only cap transcode resolution when explicitly lowering quality or when HEVC isn't available.
+  // Never put Width/Height caps on `h264` in Auto mode: doing so makes Jellyfin's SDR H.264
+  // fallback variant 1080p while the HEVC remux variant is 2160p, which causes hls.js
+  // selectInitialLevel (`minHeight > Math.max(1080, minHeight)`) to reject the 4K HEVC remux.
+  const transcodeConditions = []
+  if (maxBitrate < 140_000_000 || !canHevc) {
+    const capW = maxBitrate <= 2_500_000 ? '854' : maxBitrate <= 5_000_000 ? '1280' : '1920'
+    const capH = maxBitrate <= 2_500_000 ? '480' : maxBitrate <= 5_000_000 ? '720' : '1080'
+    transcodeConditions.push(
+      { Condition: 'LessThanEqual', Property: 'Width', Value: capW, IsRequired: false },
+      { Condition: 'LessThanEqual', Property: 'Height', Value: capH, IsRequired: false },
+    )
+  }
 
   // Match Jellyfin 12.4 web's canonical CodecProfiles so DynamicHlsController allows `-c:v copy`.
   const codecProfiles = [
@@ -110,24 +130,38 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
         { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR', IsRequired: false },
         { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '52', IsRequired: false },
         { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
-        { Condition: 'LessThanEqual', Property: 'Width', Value: maxTranscodeW, IsRequired: false },
-        { Condition: 'LessThanEqual', Property: 'Height', Value: maxTranscodeH, IsRequired: false },
       ],
     },
   ]
 
   if (canHevc) {
-    codecProfiles.push({
-      Type: 'Video',
-      Codec: 'hevc',
-      Conditions: [
-        { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false },
-        { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG|DOVI|DOVIWithHDR10|DOVIWithHLG|DOVIWithSDR|DOVIWithHDR10Plus|DOVIWithEL|DOVIWithELHDR10Plus|DOVIInvalid', IsRequired: false },
-        { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '186', IsRequired: false },
-        { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
-      ],
-    })
+    const hevcConditions = [
+      { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false },
+      { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG|DOVI|DOVIWithHDR10|DOVIWithHLG|DOVIWithSDR|DOVIWithHDR10Plus|DOVIWithEL|DOVIWithELHDR10Plus|DOVIInvalid', IsRequired: false },
+      { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '186', IsRequired: false },
+      { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
+    ]
+    if (isSafari) {
+      hevcConditions.push(
+        { Condition: 'EqualsAny', Property: 'VideoCodecTag', Value: 'hvc1|dvh1', IsRequired: true },
+        { Condition: 'LessThanEqual', Property: 'VideoFramerate', Value: '60', IsRequired: true },
+      )
+    }
+    codecProfiles.push({ Type: 'Video', Codec: 'hevc', Conditions: hevcConditions })
   }
+
+  const hlsTranscodeProfile = {
+    Container: 'mp4',
+    Type: 'Video',
+    VideoCodec: hlsVideo,
+    AudioCodec: 'aac',
+    Context: 'Streaming',
+    Protocol: 'hls',
+    MaxAudioChannels: '2',
+    MinSegments: isSafari ? '2' : '1',
+    BreakOnNonKeyFrames: true,
+  }
+  if (transcodeConditions.length) hlsTranscodeProfile.Conditions = transcodeConditions
 
   return {
     Name: 'TPCloud Media Web',
@@ -155,19 +189,7 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
         AudioCodec: 'aac',
       },
     ],
-    TranscodingProfiles: [
-      {
-        Container: 'mp4',
-        Type: 'Video',
-        VideoCodec: hlsVideo,
-        AudioCodec: 'aac',
-        Context: 'Streaming',
-        Protocol: 'hls',
-        MaxAudioChannels: '2',
-        MinSegments: '1',
-        BreakOnNonKeyFrames: true,
-      },
-    ],
+    TranscodingProfiles: [hlsTranscodeProfile],
     ContainerProfiles: [],
     CodecProfiles: codecProfiles,
     SubtitleProfiles: [
