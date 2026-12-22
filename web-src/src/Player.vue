@@ -118,17 +118,20 @@ async function stopEncoding(session, sessionId) {
   } catch { /* already ended */ }
 }
 
-async function reportState(endpoint, paused = false, keepalive = false) {
-  if (!jfSession || !mediaSourceId || !playSessionId) return
+async function reportState(endpoint, paused = false, keepalive = false, override = null) {
+  const sess = override?.sess || jfSession
+  const msid = override?.msid || mediaSourceId
+  const psid = override?.psid || playSessionId
+  if (!sess || !msid || !psid) return
   const ticks = Math.max(0, Math.floor((video.value?.currentTime || currentTime.value || 0) * 10_000_000))
   try {
-    await jfFetch(jfSession, endpoint, {
+    await jfFetch(sess, endpoint, {
       method: 'POST',
       keepalive,
       body: {
         ItemId: props.item.id,
-        MediaSourceId: mediaSourceId,
-        PlaySessionId: playSessionId,
+        MediaSourceId: msid,
+        PlaySessionId: psid,
         PositionTicks: ticks,
         IsPaused: paused,
         IsMuted: muted.value,
@@ -201,10 +204,13 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
 
     const body = {
       UserId: jfSession.user_id,
-      MaxStreamingBitrate: bitrate,
+      IsPlayback: true,
       AutoOpenLiveStream: true,
+      MaxStreamingBitrate: bitrate,
       EnableDirectPlay: !forceTranscode,
       EnableDirectStream: !forceTranscode,
+      AllowVideoStreamCopy: !forceH264Fallback && bitrate >= 140_000_000 && !chosenSubObj?.burnIn,
+      AllowAudioStreamCopy: true,
       DeviceProfile: profile,
     }
     if (audioIndex !== null) body.AudioStreamIndex = audioIndex
@@ -503,16 +509,15 @@ function closePlayer() {
   loadAbort?.abort()
   clearInterval(progressTimer)
   clearTimeout(hudTimer)
-  const sid = playSessionId
-  const sess = jfSession
+  const snap = { sess: jfSession, msid: mediaSourceId, psid: playSessionId }
   playSessionId = ''
   destroyStream()
   if (document.fullscreenElement) {
     document.exitFullscreen().catch(() => {})
   }
   // Never block closing the overlay on network requests: report & stop ffmpeg in the background.
-  reportState('/Sessions/Playing/Stopped', true, true)
-  stopEncoding(sess, sid)
+  reportState('/Sessions/Playing/Stopped', true, true, snap)
+  stopEncoding(snap.sess, snap.psid)
   emit('close')
 }
 

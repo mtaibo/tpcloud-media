@@ -65,13 +65,17 @@ export function preferNativeHls(video) {
 
 export function detectHevcSupport(video) {
   const v = video || document.createElement('video')
-  const probes = [
-    'video/mp4; codecs="hvc1.2.4.L153.B0"',
+  // Match Jellyfin 12.4 web's own HEVC probes (canPlayType returns "maybe" or "probably") plus MSE.
+  const canPlay = [
+    'video/mp4; codecs="hvc1.1.L120"',
+    'video/mp4; codecs="hev1.1.L120"',
+    'video/mp4; codecs="hvc1.1.0.L120"',
+    'video/mp4; codecs="hev1.1.0.L120"',
+    'video/mp4; codecs="hvc1.2.4.L153"',
     'video/mp4; codecs="hvc1.1.6.L93.B0"',
-    'video/mp4; codecs="hev1.1.6.L93.B0"',
   ]
   const mse = typeof MediaSource !== 'undefined' && typeof MediaSource.isTypeSupported === 'function'
-  return probes.some(p => (mse && MediaSource.isTypeSupported(p)) || v.canPlayType(p) === 'probably')
+  return canPlay.some(p => Boolean(v.canPlayType(p).replace(/no/, '')) || (mse && MediaSource.isTypeSupported(p)))
 }
 
 export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 = false } = {}) {
@@ -82,29 +86,30 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
 
   const mp4Video = ['h264']
   if (canHevc) mp4Video.unshift('hevc')
-  if (v.canPlayType('video/mp4; codecs="av01.0.08M.08"') === 'probably') mp4Video.push('av1')
-  if (v.canPlayType('video/mp4; codecs="vp09.00.41.08"') === 'probably') mp4Video.push('vp9')
+  if (v.canPlayType('video/mp4; codecs="av01.0.08M.08"').replace(/no/, '')) mp4Video.push('av1')
+  if (v.canPlayType('video/mp4; codecs="vp09.00.41.08"').replace(/no/, '')) mp4Video.push('vp9')
 
   const mp4Audio = ['aac', 'mp3', 'opus', 'flac']
-  if (!isFirefox && v.canPlayType('audio/mp4; codecs="ac-3"') === 'probably') mp4Audio.push('ac3')
-  if (!isFirefox && v.canPlayType('audio/mp4; codecs="ec-3"') === 'probably') mp4Audio.push('eac3')
+  if (!isFirefox && v.canPlayType('audio/mp4; codecs="ac-3"').replace(/no/, '')) mp4Audio.push('ac3')
+  if (!isFirefox && v.canPlayType('audio/mp4; codecs="ec-3"').replace(/no/, '')) mp4Audio.push('eac3')
 
   // Allow HEVC in fMP4 HLS whenever the browser supports hardware HEVC decoding so Jellyfin
-  // remuxes 4K HDR with `-c:v copy` (0% video transcoding, <1 s startup) instead of burning CPU.
+  // remuxes 4K HDR with `-c:v copy` (~19x real-time on Pi 5) instead of CPU transcoding (<0.7x).
   const hlsVideo = canHevc ? 'hevc,h264' : 'h264'
 
   const maxTranscodeW = maxBitrate <= 5_000_000 ? '1280' : '1920'
   const maxTranscodeH = maxBitrate <= 5_000_000 ? '720' : '1080'
 
+  // Match Jellyfin 12.4 web's canonical CodecProfiles so DynamicHlsController allows `-c:v copy`.
   const codecProfiles = [
     {
       Type: 'Video',
       Codec: 'h264',
       Conditions: [
         { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'high|main|baseline|constrained baseline', IsRequired: false },
+        { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR', IsRequired: false },
         { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '52', IsRequired: false },
-        // Always cap H.264 transcoding to 1080p (or 720p on low bitrate) so a Pi CPU never tries
-        // to software-encode 4K H.264 when falling back from HEVC.
+        { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
         { Condition: 'LessThanEqual', Property: 'Width', Value: maxTranscodeW, IsRequired: false },
         { Condition: 'LessThanEqual', Property: 'Height', Value: maxTranscodeH, IsRequired: false },
       ],
@@ -112,17 +117,14 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
   ]
 
   if (canHevc) {
-    // Do NOT restrict VideoCodecTag here: MKV/M2TS sources carry empty or "HDMV" tags, which
-    // made Jellyfin reject `-c:v copy` with VideoCodecTagNotSupported and force 4K libx264.
-    // FFmpeg automatically writes the `hvc1` tag when remuxing HEVC into fMP4 HLS segments.
     codecProfiles.push({
       Type: 'Video',
       Codec: 'hevc',
       Conditions: [
-        { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10|main10', IsRequired: false },
-        { Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '10', IsRequired: false },
-        { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '153', IsRequired: false },
+        { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false },
         { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG|DOVI|DOVIWithHDR10|DOVIWithHLG|DOVIWithSDR|DOVIWithHDR10Plus|DOVIWithEL|DOVIWithELHDR10Plus|DOVIInvalid', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '186', IsRequired: false },
+        { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
       ],
     })
   }
@@ -130,7 +132,7 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
   return {
     Name: 'TPCloud Media Web',
     MaxStreamingBitrate: maxBitrate,
-    MaxStaticBitrate: maxBitrate,
+    MaxStaticBitrate: 100_000_000,
     MusicStreamingTranscodingBitrate: 384000,
     DirectPlayProfiles: [
       {
@@ -145,6 +147,13 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
         VideoCodec: 'vp8,vp9,av1',
         AudioCodec: 'opus,vorbis',
       },
+      // Required by Jellyfin's StreamBuilder to permit video stream copy into fMP4 HLS segments.
+      {
+        Container: 'hls',
+        Type: 'Video',
+        VideoCodec: hlsVideo,
+        AudioCodec: 'aac',
+      },
     ],
     TranscodingProfiles: [
       {
@@ -155,11 +164,8 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
         Context: 'Streaming',
         Protocol: 'hls',
         MaxAudioChannels: '2',
-        MinSegments: 1,
-        SegmentLength: 3,
+        MinSegments: '1',
         BreakOnNonKeyFrames: true,
-        CopyTimestamps: true,
-        EnableSubtitlesInManifest: false,
       },
     ],
     ContainerProfiles: [],
