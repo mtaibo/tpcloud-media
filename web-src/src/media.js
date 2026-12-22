@@ -37,7 +37,7 @@ export function jfAuthHeader(session) {
   return `MediaBrowser Client="TPCloud Media", Device="Web", DeviceId="${session.device_id}", Version="2.0", Token="${session.token}"`
 }
 
-export async function jfFetch(session, path, { method = 'GET', body, keepalive = false } = {}) {
+export async function jfFetch(session, path, { method = 'GET', body, keepalive = false, signal } = {}) {
   const headers = { Authorization: jfAuthHeader(session) }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const res = await fetch(`${BASE}/jellyfin${path}`, {
@@ -45,6 +45,7 @@ export async function jfFetch(session, path, { method = 'GET', body, keepalive =
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     keepalive,
+    signal,
   })
   if (!res.ok) {
     const err = new Error(`Jellyfin HTTP ${res.status}`)
@@ -62,30 +63,65 @@ export function preferNativeHls(video) {
   return isSafari && Boolean(video?.canPlayType('application/vnd.apple.mpegurl'))
 }
 
-export function buildDeviceProfile(video, maxBitrate = 40_000_000) {
+export function detectHevcSupport(video) {
+  const v = video || document.createElement('video')
+  const probes = [
+    'video/mp4; codecs="hvc1.2.4.L153.B0"',
+    'video/mp4; codecs="hvc1.1.6.L93.B0"',
+    'video/mp4; codecs="hev1.1.6.L93.B0"',
+  ]
+  const mse = typeof MediaSource !== 'undefined' && typeof MediaSource.isTypeSupported === 'function'
+  return probes.some(p => (mse && MediaSource.isTypeSupported(p)) || v.canPlayType(p) === 'probably')
+}
+
+export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 = false } = {}) {
   const v = video || document.createElement('video')
   const ua = navigator.userAgent
   const isFirefox = /Firefox\//.test(ua)
-  const nativeHls = preferNativeHls(v)
+  const canHevc = !forceH264 && detectHevcSupport(v)
 
   const mp4Video = ['h264']
-  // Only claim HEVC on browsers with reliable native fMP4 HEVC support (Safari); Firefox builds
-  // frequently fail 10-bit HEVC or stall mid-stream, so Jellyfin transcodes cleanly to H.264.
-  if (!isFirefox && v.canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"') === 'probably') {
-    mp4Video.push('hevc')
-  }
-  if (v.canPlayType('video/mp4; codecs="av01.0.08M.08"') === 'probably') {
-    mp4Video.push('av1')
-  }
-  if (v.canPlayType('video/mp4; codecs="vp09.00.41.08"') === 'probably') {
-    mp4Video.push('vp9')
-  }
+  if (canHevc) mp4Video.unshift('hevc')
+  if (v.canPlayType('video/mp4; codecs="av01.0.08M.08"') === 'probably') mp4Video.push('av1')
+  if (v.canPlayType('video/mp4; codecs="vp09.00.41.08"') === 'probably') mp4Video.push('vp9')
 
   const mp4Audio = ['aac', 'mp3', 'opus', 'flac']
   if (!isFirefox && v.canPlayType('audio/mp4; codecs="ac-3"') === 'probably') mp4Audio.push('ac3')
   if (!isFirefox && v.canPlayType('audio/mp4; codecs="ec-3"') === 'probably') mp4Audio.push('eac3')
 
-  const hlsVideo = nativeHls && mp4Video.includes('hevc') ? 'hevc,h264' : 'h264'
+  // Allow HEVC in fMP4 HLS whenever the browser supports hardware HEVC decoding so Jellyfin
+  // remuxes 4K HDR with `-c:v copy` (0% video transcoding, <1 s startup) instead of burning CPU.
+  const hlsVideo = canHevc ? 'hevc,h264' : 'h264'
+
+  const codecProfiles = [
+    {
+      Type: 'Video',
+      Codec: 'h264',
+      Conditions: [
+        { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'high|main|baseline|constrained baseline', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '52', IsRequired: false },
+        // Never force the server CPU to software-encode 4K H.264 when transcoding from HEVC.
+        ...(!canHevc || maxBitrate <= 12_000_000 ? [
+          { Condition: 'LessThanEqual', Property: 'Width', Value: maxBitrate <= 5_000_000 ? '1280' : '1920', IsRequired: false },
+          { Condition: 'LessThanEqual', Property: 'Height', Value: maxBitrate <= 5_000_000 ? '720' : '1080', IsRequired: false },
+        ] : []),
+      ],
+    },
+  ]
+
+  if (canHevc) {
+    codecProfiles.push({
+      Type: 'Video',
+      Codec: 'hevc',
+      Conditions: [
+        { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '10', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '153', IsRequired: false },
+        { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG|DOVI|DOVIWithHDR10|DOVIWithHLG|DOVIWithSDR|DOVIWithHDR10Plus', IsRequired: false },
+        { Condition: 'EqualsAny', Property: 'VideoCodecTag', Value: 'hvc1|dvh1', IsRequired: false },
+      ],
+    })
+  }
 
   return {
     Name: 'TPCloud Media Web',
@@ -115,22 +151,15 @@ export function buildDeviceProfile(video, maxBitrate = 40_000_000) {
         Context: 'Streaming',
         Protocol: 'hls',
         MaxAudioChannels: '2',
-        MinSegments: 2,
+        MinSegments: 1,
+        SegmentLength: 3,
         BreakOnNonKeyFrames: true,
+        CopyTimestamps: true,
         EnableSubtitlesInManifest: false,
       },
     ],
     ContainerProfiles: [],
-    CodecProfiles: [
-      {
-        Type: 'Video',
-        Codec: 'h264',
-        Conditions: [
-          { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'high|main|baseline|constrained baseline', IsRequired: false },
-          { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '52', IsRequired: false },
-        ],
-      },
-    ],
+    CodecProfiles: codecProfiles,
     SubtitleProfiles: [
       { Format: 'vtt', Method: 'External' },
       { Format: 'srt', Method: 'External' },

@@ -16,6 +16,7 @@ const container = ref(null)
 const video = ref(null)
 
 const loading = ref(true)
+const loadingText = ref('')
 const buffering = ref(false)
 const error = ref('')
 const playing = ref(false)
@@ -35,11 +36,11 @@ const audioTracks = ref([])
 const subtitleTracks = ref([])
 const activeAudio = ref(null)
 const activeSub = ref(-1) // -1 = off
-const activeBitrate = ref(40_000_000)
+const activeBitrate = ref(140_000_000)
 const nextEpisode = ref(null)
 
 const QUALITY_OPTIONS = [
-  { label: 'Auto (Original)', bitrate: 40_000_000 },
+  { label: 'Auto (Original)', bitrate: 140_000_000 },
   { label: '1080p · 12 Mbps', bitrate: 12_000_000 },
   { label: '720p · 5 Mbps', bitrate: 5_000_000 },
   { label: '480p · 2 Mbps', bitrate: 2_000_000 },
@@ -50,7 +51,10 @@ let jfSession = null
 let mediaSourceId = ''
 let playSessionId = ''
 let defaultAudioIndex = null
+let forceH264Fallback = false
 let hls = null
+let loadAbort = null
+let loadSeq = 0
 let progressTimer = null
 let hudTimer = null
 let flashTimer = null
@@ -90,6 +94,8 @@ function flash(text) {
 
 function destroyStream() {
   if (hls) {
+    hls.stopLoad()
+    hls.detachMedia()
     hls.destroy()
     hls = null
   }
@@ -98,7 +104,6 @@ function destroyStream() {
     v.pause()
     v.removeAttribute('src')
     for (const tr of Array.from(v.querySelectorAll('track'))) tr.remove()
-    v.load()
   }
 }
 
@@ -166,22 +171,33 @@ function applySubtitleSelection() {
 }
 
 async function startPlayback({ startSeconds = null, audioIndex = null, subIndex = null, bitrate = activeBitrate.value, retried = false } = {}) {
+  const mine = ++loadSeq
+  loadAbort?.abort()
+  loadAbort = new AbortController()
+  const { signal } = loadAbort
+
   loading.value = true
+  buffering.value = false
+  loadingText.value = t('Connecting…', 'Conectando…')
   error.value = ''
   const prevPlaySession = playSessionId
   const prevSession = jfSession
+  playSessionId = ''
   destroyStream()
   if (prevPlaySession) stopEncoding(prevSession, prevPlaySession)
 
   try {
     jfSession = await getJellyfinSession(retried)
+    if (stopped || mine !== loadSeq) return
     const v = video.value
-    const profile = buildDeviceProfile(v, bitrate)
+    if (!v) return
+    const profile = buildDeviceProfile(v, bitrate, { forceH264: forceH264Fallback })
 
     const chosenSubObj = subtitleTracks.value.find(s => s.index === subIndex)
-    const forceTranscode = bitrate < 40_000_000
+    const forceTranscode = bitrate < 140_000_000
       || (audioIndex !== null && defaultAudioIndex !== null && audioIndex !== defaultAudioIndex)
       || Boolean(chosenSubObj?.burnIn)
+      || forceH264Fallback
 
     const body = {
       UserId: jfSession.user_id,
@@ -200,7 +216,9 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
     const info = await jfFetch(jfSession, `/Items/${props.item.id}/PlaybackInfo?UserId=${jfSession.user_id}`, {
       method: 'POST',
       body,
+      signal,
     })
+    if (stopped || mine !== loadSeq) return
 
     const source = info?.MediaSources?.[0]
     if (!source) throw new Error(t('No playable stream was found for this item.', 'No se encontró ningún vídeo reproducible para este elemento.'))
@@ -254,57 +272,90 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
     const useDirect = !forceTranscode && Boolean(source.SupportsDirectPlay) && containerOk && !needsBurnIn
 
     await nextTick()
+    if (stopped || mine !== loadSeq) return
+
+    const safePlay = () => {
+      v.play().catch(() => {
+        // Browser autoplay policy blocked unmuted playback: show controls immediately instead of spinning forever.
+        loading.value = false
+        buffering.value = false
+        playing.value = false
+        showHud(true)
+      })
+    }
 
     if (useDirect) {
       streamMode.value = 'Directo'
+      loadingText.value = t('Starting direct stream…', 'Iniciando reproducción directa…')
       const directUrl = `${BASE}/jellyfin/Videos/${props.item.id}/stream.${source.Container}?Static=true&mediaSourceId=${encodeURIComponent(source.Id)}&api_key=${encodeURIComponent(jfSession.token)}`
       v.src = directUrl
       attachSubtitles(subtitleTracks.value, source.Id, jfSession.token)
       v.addEventListener('loadedmetadata', () => {
+        if (stopped || mine !== loadSeq) return
         if (pendingStart > 1 && pendingStart < (v.duration || Infinity) - 5) {
           v.currentTime = pendingStart
         }
-        v.play().catch(() => {})
+        safePlay()
       }, { once: true })
     } else if (source.TranscodingUrl) {
-      streamMode.value = 'HLS'
+      const reasons = (new URL(jfUrl(source.TranscodingUrl), location.origin).searchParams.get('TranscodeReasons') || '').split(',').filter(Boolean)
+      const remuxOnly = reasons.length > 0 && reasons.every(r => ['ContainerNotSupported', 'AudioCodecNotSupported', 'VideoCodecTagNotSupported', 'AudioChannelsNotSupported'].includes(r))
+      streamMode.value = remuxOnly ? 'Remux' : 'HLS'
+      loadingText.value = remuxOnly
+        ? t('Opening video…', 'Abriendo vídeo…')
+        : t('Adapting video for this browser…', 'Adaptando vídeo para este navegador…')
       const hlsUrl = jfUrl(source.TranscodingUrl)
       if (preferNativeHls(v)) {
         v.src = hlsUrl
         attachSubtitles(subtitleTracks.value, source.Id, jfSession.token)
         v.addEventListener('loadedmetadata', () => {
+          if (stopped || mine !== loadSeq) return
           if (pendingStart > 1) v.currentTime = pendingStart
-          v.play().catch(() => {})
+          safePlay()
         }, { once: true })
       } else {
         const { default: Hls } = await import('hls.js')
+        if (stopped || mine !== loadSeq) return
         if (!Hls.isSupported()) {
           throw new Error(t('This browser doesn’t support HLS video playback.', 'Este navegador no soporta reproducción de vídeo HLS.'))
         }
-        // enableWorker: false keeps playback 100% compliant with TPCloud's strict `script-src 'self'` CSP.
+        // enableWorker: false keeps playback compliant with TPCloud's strict `script-src 'self'` CSP.
+        // autoStartLoad: false avoids transcoding segment 0 before jumping to a resume timestamp.
         hls = new Hls({
           enableWorker: false,
+          autoStartLoad: false,
           lowLatencyMode: false,
-          startPosition: pendingStart > 1 ? pendingStart : -1,
-          maxBufferLength: 30,
-          maxMaxBufferLength: 90,
-          backBufferLength: 45,
+          manifestLoadingTimeOut: 20_000,
+          levelLoadingTimeOut: 20_000,
+          fragLoadingTimeOut: 45_000,
+          maxBufferLength: 24,
+          maxMaxBufferLength: 60,
+          backBufferLength: 30,
           xhrSetup: xhr => {
             xhr.setRequestHeader('Authorization', `MediaBrowser Client="TPCloud Media", Device="Web", DeviceId="${jfSession.device_id}", Version="2.0", Token="${jfSession.token}"`)
           },
         })
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          if (stopped || mine !== loadSeq) return
+          hls.startLoad(pendingStart > 1 ? pendingStart : -1)
           attachSubtitles(subtitleTracks.value, source.Id, jfSession.token)
-          v.play().catch(() => {})
+          safePlay()
         })
         hls.on(Hls.Events.ERROR, (_, data) => {
-          if (!data.fatal) return
+          if (stopped || mine !== loadSeq || !data.fatal) return
+          // If the browser reported HEVC support but fails to decode it, fall back to H.264 1080p once.
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !reportedStart && !forceH264Fallback) {
+            forceH264Fallback = true
+            startPlayback({ startSeconds: pendingStart, audioIndex: activeAudio.value, subIndex: activeSub.value, bitrate: Math.min(activeBitrate.value, 12_000_000) })
+            return
+          }
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
             hls.startLoad()
           } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
             hls.recoverMediaError()
           } else {
             loading.value = false
+            buffering.value = false
             error.value = t('Playback failed. Try lowering the quality or retrying.', 'No se pudo reproducir el vídeo. Prueba a bajar la calidad o reintentar.')
           }
         })
@@ -321,10 +372,12 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
       if (reportedStart && !stopped) reportState('/Sessions/Playing/Progress', !playing.value)
     }, 10_000)
   } catch (e) {
+    if (stopped || mine !== loadSeq || e?.name === 'AbortError') return
     if (e?.status === 401 && !retried) {
       return startPlayback({ startSeconds, audioIndex, subIndex, bitrate, retried: true })
     }
     loading.value = false
+    buffering.value = false
     error.value = e?.message || t('Couldn’t start playback.', 'No se pudo iniciar la reproducción.')
   }
 }
@@ -444,20 +497,22 @@ function selectQuality(bitrate) {
   startPlayback({ startSeconds: pos, audioIndex: activeAudio.value, subIndex: activeSub.value, bitrate })
 }
 
-async function closePlayer() {
+function closePlayer() {
   if (stopped) return
   stopped = true
+  loadAbort?.abort()
   clearInterval(progressTimer)
   clearTimeout(hudTimer)
-  if (document.fullscreenElement) {
-    try { await document.exitFullscreen() } catch { /* ignore */ }
-  }
-  await reportState('/Sessions/Playing/Stopped', true, true)
   const sid = playSessionId
   const sess = jfSession
   playSessionId = ''
   destroyStream()
-  await stopEncoding(sess, sid)
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {})
+  }
+  // Never block closing the overlay on network requests: report & stop ffmpeg in the background.
+  reportState('/Sessions/Playing/Stopped', true, true)
+  stopEncoding(sess, sid)
   emit('close')
 }
 
@@ -535,6 +590,7 @@ watch(() => props.item.id, () => {
   stopped = false
   activeAudio.value = null
   defaultAudioIndex = null
+  forceH264Fallback = false
   activeSub.value = -1
   openMenu.value = ''
   startPlayback()
@@ -550,13 +606,15 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopped = true
+  loadAbort?.abort()
   document.removeEventListener('keydown', onKey)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   window.removeEventListener('pagehide', onPageHide)
   clearInterval(progressTimer)
   clearTimeout(hudTimer)
   clearTimeout(flashTimer)
-  if (!stopped) {
+  if (playSessionId) {
     reportState('/Sessions/Playing/Stopped', true, true)
     stopEncoding(jfSession, playSessionId)
   }
@@ -586,12 +644,15 @@ onBeforeUnmount(() => {
         @timeupdate="onTimeUpdate"
         @waiting="buffering = true"
         @playing="buffering = false; loading = false"
-        @canplay="loading = false"
+        @canplay="loading = false; buffering = false"
+        @loadeddata="loading = false"
+        @seeked="buffering = false"
         @ended="onEnded"
       />
 
       <div v-if="(loading || buffering) && !error" class="center-state">
         <Spinner :size="34" style="color: #fff" />
+        <span v-if="loading && loadingText" class="loading-caption footnote">{{ loadingText }}</span>
       </div>
 
       <Transition name="fade">
@@ -612,7 +673,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Top HUD -->
-      <header class="hud-top" :class="{ hidden: !hudVisible && playing && !openMenu }" @click.stop>
+      <header class="hud-top" :class="{ hidden: !hudVisible && playing && !loading && !openMenu }" @click.stop>
         <button type="button" class="hud-circle" :aria-label="t('Close', 'Cerrar')" @click="closePlayer">
           <Icon name="xmark" :size="20" :weight="2.3" />
         </button>
@@ -762,9 +823,20 @@ onBeforeUnmount(() => {
 .center-state {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   pointer-events: none;
+}
+.loading-caption {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.7);
+  color: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 
 .flash-pill {

@@ -216,6 +216,30 @@ def jellyfin() -> str:
                                       "PathInfos": [{"Path": path}]}}
         jf("POST", f"/Library/VirtualFolders?{query}", options, token=token)
         log(f"jellyfin: library {name} at {path}")
+
+    # Fast transcode defaults for servers without a hardware video encoder (e.g. Raspberry Pi 5):
+    # ultrafast x264 preset, segment cleanup, throttling, and no CPU-bound software HDR tonemapping.
+    try:
+        enc = jf("GET", "/System/Configuration/encoding", token=token)
+        if isinstance(enc, dict) and not enc.get("HardwareAccelerationType"):
+            desired = {
+                "EncoderPreset": "ultrafast",
+                "EnableThrottling": True,
+                "EnableSegmentDeletion": True,
+                "EnableTonemapping": False,
+                "EnableVppTonemapping": False,
+            }
+            changed = False
+            for k, v in desired.items():
+                if k in enc and enc[k] != v:
+                    enc[k] = v
+                    changed = True
+            if changed:
+                jf("POST", "/System/Configuration/encoding", enc, token=token)
+                log("jellyfin: tuned software transcoding for fast startup")
+    except Exception as e:
+        log(f"jellyfin: skipped encoding tuning: {e}")
+
     return key
 
 

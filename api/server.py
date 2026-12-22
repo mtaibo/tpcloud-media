@@ -30,6 +30,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -461,21 +462,32 @@ def card(item: dict, sources_out: dict | None = None, warm_out: list | None = No
 def status(admin: bool) -> dict:
     apps = ["jellyfin", "radarr", "sonarr", "prowlarr", "qbittorrent"]
     disk = shutil.disk_usage(STORAGE) if STORAGE and os.path.isdir(STORAGE) else None
-    indexers = None
-    if admin:
+
+    def check_indexers():
+        if not admin:
+            return None
         try:
-            indexers = len(arr("prowlarr", "GET", "/indexer"))
+            return len(arr("prowlarr", "GET", "/indexer", timeout=2))
         except Exception:
-            pass
-    dl_count = 0
-    for app in ("radarr", "sonarr"):
+            return None
+
+    def check_queue(app):
         try:
-            dl_count += len(arr_queue(app))
+            return len(arr_queue(app))
         except Exception:
-            pass
+            return 0
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        up_futs = {a: pool.submit(up, a) for a in apps}
+        idx_fut = pool.submit(check_indexers)
+        q_futs = [pool.submit(check_queue, a) for a in ("radarr", "sonarr")]
+        up_map = {a: f.result() for a, f in up_futs.items()}
+        indexers = idx_fut.result()
+        dl_count = sum(f.result() for f in q_futs)
+
     return {
         "admin": admin,
-        "apps": {a: {"up": up(a), "path": f"{PREFIX}/{a}/{'web/' if a == 'jellyfin' else ''}" if admin else None} for a in apps},
+        "apps": {a: {"up": up_map[a], "path": f"{PREFIX}/{a}/{'web/' if a == 'jellyfin' else ''}" if admin else None} for a in apps},
         "indexers": indexers,
         "downloads_count": dl_count,
         "disk": {"total": disk.total, "free": disk.free} if disk else None,
