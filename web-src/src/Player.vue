@@ -299,8 +299,8 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
       }, { once: true })
     } else if (source.TranscodingUrl) {
       const reasons = (new URL(jfUrl(source.TranscodingUrl), location.origin).searchParams.get('TranscodeReasons') || '').split(',').filter(Boolean)
-      const remuxOnly = reasons.length > 0 && reasons.every(r => ['ContainerNotSupported', 'AudioCodecNotSupported', 'VideoCodecTagNotSupported', 'AudioChannelsNotSupported'].includes(r))
-      streamMode.value = remuxOnly ? 'Remux' : 'HLS'
+      const remuxOnly = reasons.length > 0 && reasons.every(r => ['ContainerNotSupported', 'AudioCodecNotSupported', 'AudioChannelsNotSupported', 'AudioBitrateNotSupported'].includes(r))
+      streamMode.value = remuxOnly ? 'Remux' : 'Transcode'
       loadingText.value = remuxOnly
         ? t('Opening video…', 'Abriendo vídeo…')
         : t('Adapting video for this browser…', 'Adaptando vídeo para este navegador…')

@@ -221,7 +221,8 @@ def jellyfin() -> str:
     # ultrafast x264 preset, segment cleanup, throttling, and no CPU-bound software HDR tonemapping.
     try:
         enc = jf("GET", "/System/Configuration/encoding", token=token)
-        if isinstance(enc, dict) and not enc.get("HardwareAccelerationType"):
+        hw = str(enc.get("HardwareAccelerationType") or "").strip().lower() if isinstance(enc, dict) else ""
+        if isinstance(enc, dict) and hw in ("", "none"):
             desired = {
                 "EncoderPreset": "ultrafast",
                 "EnableThrottling": True,

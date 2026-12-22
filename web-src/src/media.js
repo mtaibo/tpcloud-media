@@ -93,6 +93,9 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
   // remuxes 4K HDR with `-c:v copy` (0% video transcoding, <1 s startup) instead of burning CPU.
   const hlsVideo = canHevc ? 'hevc,h264' : 'h264'
 
+  const maxTranscodeW = maxBitrate <= 5_000_000 ? '1280' : '1920'
+  const maxTranscodeH = maxBitrate <= 5_000_000 ? '720' : '1080'
+
   const codecProfiles = [
     {
       Type: 'Video',
@@ -100,25 +103,26 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
       Conditions: [
         { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'high|main|baseline|constrained baseline', IsRequired: false },
         { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '52', IsRequired: false },
-        // Never force the server CPU to software-encode 4K H.264 when transcoding from HEVC.
-        ...(!canHevc || maxBitrate <= 12_000_000 ? [
-          { Condition: 'LessThanEqual', Property: 'Width', Value: maxBitrate <= 5_000_000 ? '1280' : '1920', IsRequired: false },
-          { Condition: 'LessThanEqual', Property: 'Height', Value: maxBitrate <= 5_000_000 ? '720' : '1080', IsRequired: false },
-        ] : []),
+        // Always cap H.264 transcoding to 1080p (or 720p on low bitrate) so a Pi CPU never tries
+        // to software-encode 4K H.264 when falling back from HEVC.
+        { Condition: 'LessThanEqual', Property: 'Width', Value: maxTranscodeW, IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'Height', Value: maxTranscodeH, IsRequired: false },
       ],
     },
   ]
 
   if (canHevc) {
+    // Do NOT restrict VideoCodecTag here: MKV/M2TS sources carry empty or "HDMV" tags, which
+    // made Jellyfin reject `-c:v copy` with VideoCodecTagNotSupported and force 4K libx264.
+    // FFmpeg automatically writes the `hvc1` tag when remuxing HEVC into fMP4 HLS segments.
     codecProfiles.push({
       Type: 'Video',
       Codec: 'hevc',
       Conditions: [
-        { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false },
+        { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10|main10', IsRequired: false },
         { Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '10', IsRequired: false },
         { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '153', IsRequired: false },
-        { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG|DOVI|DOVIWithHDR10|DOVIWithHLG|DOVIWithSDR|DOVIWithHDR10Plus', IsRequired: false },
-        { Condition: 'EqualsAny', Property: 'VideoCodecTag', Value: 'hvc1|dvh1', IsRequired: false },
+        { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG|DOVI|DOVIWithHDR10|DOVIWithHLG|DOVIWithSDR|DOVIWithHDR10Plus|DOVIWithEL|DOVIWithELHDR10Plus|DOVIInvalid', IsRequired: false },
       ],
     })
   }
