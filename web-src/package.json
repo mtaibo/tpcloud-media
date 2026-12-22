@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "hls.js": "^1.7.5",
     "vue": "^3.5.13"
   },
   "devDependencies": {

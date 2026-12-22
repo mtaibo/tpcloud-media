@@ -5,6 +5,8 @@ admin in TPCloud, hidden from Jellyfin's sign-in screen, and deleted when the ac
 
 The mapping lives in <data>/users.json (0600), written only by the API."""
 
+from __future__ import annotations
+
 import json
 import os
 import secrets
@@ -12,18 +14,21 @@ import threading
 import time
 import urllib.parse
 
-from common import DATA, base, log, request
+from common import DATA, base, log, read_state, request
 from common import secrets as module_secrets
 
 ADMIN = "tpcloud"
 CLIENT = 'MediaBrowser Client="TPCloud Media", Device="TPCloud", DeviceId="tpcloud-media-{who}", Version="1.0"'
 _lock = threading.RLock()
 _admin = {"token": None}
+_server_id = {"value": None}
+_verified = {}  # user_key -> monotonic timestamp
+_sessions = {}  # (user_key, device_id) -> session dict + "at"
 
 
-def call(method: str, path: str, body=None, token: str | None = None, who: str = "api"):
+def call(method: str, path: str, body=None, token: str | None = None, who: str = "api", timeout: float = 30):
     auth = CLIENT.format(who=who) + (f', Token="{token}"' if token else "")
-    return request(method, f"{base('jellyfin')}{path}", body, headers={"Authorization": auth})
+    return request(method, f"{base('jellyfin')}{path}", body, headers={"Authorization": auth}, timeout=timeout)
 
 
 def sign_in(name: str, password: str, who: str) -> dict:
@@ -34,12 +39,34 @@ def admin_token() -> str:
     with _lock:
         if _admin["token"]:
             try:
-                call("GET", "/System/Info", token=_admin["token"])
+                call("GET", "/System/Info", token=_admin["token"], timeout=5)
                 return _admin["token"]
             except Exception:
                 pass
         _admin["token"] = sign_in(ADMIN, module_secrets()["jellyfin"], "admin")["AccessToken"]
         return _admin["token"]
+
+
+def api_key() -> str:
+    """Server-side Jellyfin API key made by setup.py (falls back to the hidden admin token)."""
+    key = read_state().get("jellyfin_key")
+    return key or admin_token()
+
+
+def api_call(method: str, path: str, body=None, timeout: float = 30):
+    """Server-side Jellyfin request that never logs out any browser playback session."""
+    try:
+        return call(method, path, body=body, token=api_key(), who="server", timeout=timeout)
+    except Exception:
+        return call(method, path, body=body, token=admin_token(), who="admin", timeout=timeout)
+
+
+def server_id() -> str:
+    if _server_id["value"]:
+        return _server_id["value"]
+    info = request("GET", f"{base('jellyfin')}/System/Info/Public", timeout=5)
+    _server_id["value"] = info["Id"]
+    return _server_id["value"]
 
 
 def _users_file() -> str:
@@ -68,6 +95,13 @@ def _clean_name(account: dict) -> str:
     return name or f"user{account['id']}"
 
 
+def _clean_device(device_id: str | None, fallback: str) -> str:
+    if not device_id:
+        return fallback
+    clean = "".join(c for c in device_id if c.isalnum() or c in "-_")[:48]
+    return clean or fallback
+
+
 def _set_policy(jf_id: str, admin: bool) -> None:
     token = admin_token()
     user = call("GET", f"/Users/{jf_id}", token=token)
@@ -84,10 +118,14 @@ def ensure(account: dict) -> dict:
     with _lock:
         users = load()
         entry = users.get(key)
+        now = time.monotonic()
+        if entry and now - _verified.get(key, 0.0) < 300:
+            return entry
         token = admin_token()
         existing = {u["Id"]: u for u in call("GET", "/Users", token=token)}
         if entry and entry["jf_id"] in existing:
             _set_policy(entry["jf_id"], bool(account.get("is_admin")))
+            _verified[key] = now
             return entry
         taken = {u["Name"].lower() for u in existing.values()}
         name, n = _clean_name(account), 2
@@ -100,15 +138,38 @@ def ensure(account: dict) -> dict:
         users[key] = entry
         save(users)
         _set_policy(entry["jf_id"], bool(account.get("is_admin")))
+        _verified[key] = now
         log(f"jellyfin: user {name} for {account['email']}")
         return entry
 
 
-def session(account: dict) -> dict:
-    """A Jellyfin session for that person (token, user and server ids), for the web player."""
+def user_id(account: dict) -> str:
+    """Fast lookup of that person's Jellyfin user id (without creating a new login token)."""
+    return ensure(account)["jf_id"]
+
+
+def session(account: dict, device_id: str | None = None) -> dict:
+    """A per-device Jellyfin session (token, user and server ids) for the web player. Cached per
+    device so reloads and other browsers never log out an active stream."""
     entry = ensure(account)
-    answer = sign_in(entry["name"], entry["password"], f"web-{account['id']}")
-    return {"token": answer["AccessToken"], "user_id": answer["User"]["Id"], "server_id": answer["ServerId"], "name": entry["name"]}
+    key = str(account["id"])
+    dev = _clean_device(device_id, f"web-{key}")
+    cache_key = (key, dev)
+    with _lock:
+        cached = _sessions.get(cache_key)
+        if cached and time.monotonic() - cached["at"] < 900:
+            return {k: v for k, v in cached.items() if k != "at"}
+    answer = sign_in(entry["name"], entry["password"], dev)
+    data = {
+        "token": answer["AccessToken"],
+        "user_id": answer["User"]["Id"],
+        "server_id": answer["ServerId"],
+        "name": entry["name"],
+        "device_id": f"tpcloud-media-{dev}",
+    }
+    with _lock:
+        _sessions[cache_key] = {**data, "at": time.monotonic()}
+    return data
 
 
 def quick_connect(account: dict, code: str) -> None:
@@ -116,8 +177,8 @@ def quick_connect(account: dict, code: str) -> None:
     code = "".join(c for c in code if c.isalnum())[:12]
     if not code:
         raise ValueError("No code")
-    me = session(account)
-    call("POST", "/QuickConnect/Authorize?" + urllib.parse.urlencode({"code": code, "userId": me["user_id"]}), token=me["token"])
+    me = session(account, f"qc-{account['id']}")
+    call("POST", "/QuickConnect/Authorize?" + urllib.parse.urlencode({"code": code, "userId": me["user_id"]}), token=me["token"], who=f"qc-{account['id']}")
 
 
 def sync(accounts: list) -> None:
@@ -132,6 +193,7 @@ def sync(accounts: list) -> None:
                 if account is None:
                     call("DELETE", f"/Users/{entry['jf_id']}", token=admin_token())
                     del users[key]
+                    _verified.pop(key, None)
                     changed = True
                     log(f"jellyfin: removed {entry['name']} (account gone)")
                 else:

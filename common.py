@@ -1,6 +1,8 @@
 """What run.py, setup.py and the API share: where things are, the apps' ports and keys, and small
 HTTP helpers. Standard library only: the module runs on TPCloud's own Python."""
 
+from __future__ import annotations
+
 import json
 import os
 import time

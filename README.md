@@ -20,11 +20,11 @@ The module ships no indexers: which ones to use is each person's choice.
 - `run.py` writes the settings TPCloud owns into each app's config before starting it: 127.0.0.1 and its own port, its URL base, sign-in left to TPCloud, a fixed API key, no self-updates.
 - `setup.py` runs after every start and only changes what isn't right yet: qBittorrent's folders, Sonarr and Radarr's library, download client and Jellyfin refresh, Prowlarr's links to both, and Jellyfin's first-run wizard and libraries.
 - `jellyfin.py` gives every TPCloud account a Jellyfin user of its own (random password, admin as in TPCloud, hidden from Jellyfin's sign-in screen, removed with the account).
-- `api/server.py` is the Media page's backend, behind TPCloud's sign-in: what to watch, search and ask for, downloads, posters through the server, and signing the browser, phones and TVs into Jellyfin.
-- `web-src/` is the Media page (Vue, built with TPCloud's own `web/ui`): Watch, Search, Downloads and Settings. Playing opens Jellyfin's own player, already signed in.
+- `api/server.py` and `discover.py` are the Media page's backend, behind TPCloud's sign-in: what to watch, full film and series libraries, series episodes, Netflix-style recommendations (Radarr's discover proxy + optional TMDB API for genres, personalised picks and regional streaming platforms), live Prowlarr indexer availability with disk caching, search and requests, downloads, persistent disk-cached posters and backdrops, and per-device Jellyfin sessions for browsers, phones and TVs.
+- `web-src/` is the Media page (Vue, built with TPCloud's own `web/ui` and `AppSidebar`): Home, Films, Series, Explore (Full catalog & In my indexers modes, genre/rating/era filters and "What to watch?"), Search, Downloads and Settings, plus an integrated fullscreen player backed by Jellyfin's Direct Play and HLS streaming engine (`hls.js`) without showing Jellyfin's native UI.
 - Jellyfin needs fontconfig and freetype, which servers often lack: the module brings Debian's (bookworm) and gives them to Jellyfin alone, so nothing gets installed on the system.
 
-Everything lives in one storage folder (by default `media/` on TPCloud's files disk, included in its backups): `downloads/` and `library/{movies,series}`, on the same disk so finished downloads are hard-linked into the library instead of copied. Jellyfin is reachable at home and over Tailscale only, never through the Cloudflare tunnel.
+Everything lives in one storage folder (by default `media/` on TPCloud's files disk, included in its backups): `downloads/` and `library/{movies,series}`, on the same disk so finished downloads are hard-linked into the library instead of copied. Native web consoles (`/media/jellyfin/web`, Sonarr, Radarr, Prowlarr, qBittorrent) are restricted to TPCloud admins, while Jellyfin's API and streaming work over both local and public TPCloud addresses so phones, browsers and TVs work anywhere.
 
 ## How to run
 
