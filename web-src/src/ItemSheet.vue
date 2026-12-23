@@ -3,13 +3,14 @@ import { computed, ref, watch } from 'vue'
 import Icon from '@ui/Icon.vue'
 import Sheet from '@ui/Sheet.vue'
 import Spinner from '@ui/Spinner.vue'
-import { toast } from '@ui/dialog.js'
+import { confirmDestructive, toast } from '@ui/dialog.js'
 import { t } from '@ui/i18n.js'
 import MediaIcon from './MediaIcon.vue'
-import { get, post } from './media.js'
+import { del, get, post } from './media.js'
 
 const props = defineProps({
   item: { type: Object, default: null },
+  admin: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'play', 'changed'])
 
@@ -22,6 +23,7 @@ const detail = ref(null)
 const loading = ref(false)
 const seasonNum = ref(null)
 const busyPlayed = ref(false)
+const busyDelete = ref(false)
 
 watch(() => props.item, async item => {
   detail.value = null
@@ -81,6 +83,31 @@ async function togglePlayed() {
     busyPlayed.value = false
   }
 }
+
+async function removeItem() {
+  if (!detail.value || busyDelete.value) return
+  const name = detail.value.name || ''
+  const isSeries = detail.value.kind === 'series'
+  const ok = await confirmDestructive(
+    t(`Delete “${name}”?`, `¿Eliminar «${name}»?`),
+    isSeries
+      ? t('All episodes will be deleted from disk and removed from your library. This cannot be undone.', 'Se borrarán todos los episodios del disco y se quitará de la biblioteca. Esta acción no se puede deshacer.')
+      : t('The film files will be deleted from disk and removed from your library. This cannot be undone.', 'Se borrarán los archivos de la película del disco y se quitará de la biblioteca. Esta acción no se puede deshacer.'),
+    t('Delete', 'Eliminar'),
+  )
+  if (!ok) return
+  busyDelete.value = true
+  try {
+    await del(`/item/${detail.value.id}`)
+    toast(t('Removed from library', 'Eliminada de la biblioteca'))
+    emit('changed')
+    emit('close')
+  } catch (e) {
+    toast(e.message, 'warning')
+  } finally {
+    busyDelete.value = false
+  }
+}
 </script>
 
 <template>
@@ -129,10 +156,22 @@ async function togglePlayed() {
           type="button"
           class="btn btn-bordered medium icon-pill"
           :title="detail.played ? t('Mark unwatched', 'Marcar como no vista') : t('Mark watched', 'Marcar como vista')"
-          :disabled="busyPlayed"
+          :disabled="busyPlayed || busyDelete"
           @click="togglePlayed"
         >
           <Icon :name="detail.played ? 'check-circle' : 'eye'" :size="18" />
+        </button>
+        <button
+          v-if="admin"
+          type="button"
+          class="btn btn-bordered medium icon-pill delete-btn"
+          :title="t('Delete from library', 'Eliminar de la biblioteca')"
+          :aria-label="t('Delete from library', 'Eliminar de la biblioteca')"
+          :disabled="busyDelete"
+          @click="removeItem"
+        >
+          <Spinner v-if="busyDelete" :size="16" />
+          <Icon v-else name="trash" :size="18" />
         </button>
       </div>
 
@@ -214,6 +253,8 @@ async function togglePlayed() {
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .play-main { flex: 1; min-width: 160px; }
 .icon-pill { padding: 0 14px; }
+.delete-btn { color: var(--red); }
+.delete-btn:hover { background: color-mix(in srgb, var(--red) 12%, transparent); }
 
 .overview { color: var(--label); line-height: 1.4; }
 .extra { margin-top: -6px; }

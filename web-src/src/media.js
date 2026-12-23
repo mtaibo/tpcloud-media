@@ -5,6 +5,7 @@ import { api } from '@ui/api.js'
 export const BASE = '/media'
 export const get = path => api(`${BASE}/api${path}`)
 export const post = (path, body) => api(`${BASE}/api${path}`, { method: 'POST', body })
+export const del = path => api(`${BASE}/api${path}`, { method: 'DELETE' })
 
 const DEVICE_KEY = 'tpcloud-media-device-id'
 let sessionCache = null

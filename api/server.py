@@ -5,6 +5,7 @@ GET  /api/status                 the apps, the disk, downloads count, and admin-
 GET  /api/home                   that person's «continue watching» and latest movies/series (disk-cached)
 GET  /api/library?kind=          full movies or series library (disk-cached)
 GET  /api/item/<id>              full details for a movie or series (including seasons & episodes)
+DELETE /api/item/<id>            admin-only: delete a movie or series from Radarr/Sonarr, disk & Jellyfin
 POST /api/item/<id>/played       {played: bool}: mark watched or unwatched
 GET  /api/art/<kind>/<id>        cached posters, backdrops and episode thumbs (served from disk)
 GET  /api/search?q=              films (Radarr) and series (Sonarr) to ask for, with library match
@@ -56,6 +57,9 @@ _art_sources_lock = threading.RLock()
 
 _jf_index = {"by_tmdb": {}, "by_tvdb": {}}
 _jf_index_lock = threading.Lock()
+
+_deleted_ids: dict[str, float] = {}
+_deleted_lock = threading.Lock()
 
 _warm_queue: pyqueue.Queue = pyqueue.Queue(maxsize=400)
 _warm_seen: set[tuple[str, str]] = set()
@@ -495,6 +499,21 @@ def status(admin: bool) -> dict:
     }
 
 
+def _recently_deleted() -> set[str]:
+    now = time.time()
+    with _deleted_lock:
+        stale = [k for k, ts in _deleted_ids.items() if now - ts > 180]
+        for k in stale:
+            _deleted_ids.pop(k, None)
+        return set(_deleted_ids.keys())
+
+
+def _is_deleted(item: dict, deleted: set[str]) -> bool:
+    if not deleted:
+        return False
+    return item.get("id") in deleted or item.get("series_id") in deleted
+
+
 def home(who: dict) -> dict:
     cache_name = f"home_{who['id']}"
     try:
@@ -504,11 +523,12 @@ def home(who: dict) -> dict:
         resume = jellyfin.api_call("GET", f"/UserItems/Resume?userId={uid}&limit=12&mediaTypes=Video&{fields}").get("Items", [])
         movies = jellyfin.api_call("GET", f"/Items/Latest?userId={uid}&limit=20&includeItemTypes=Movie&{fields}") or []
         series = jellyfin.api_call("GET", f"/Items/Latest?userId={uid}&limit=20&includeItemTypes=Series&{fields}") or []
+        deleted = _recently_deleted()
         sources, warm = {}, []
         payload = {
-            "resume": [card(i, sources, warm) for i in resume],
-            "movies": [card(i, sources, warm) for i in movies],
-            "series": [card(i, sources, warm) for i in series],
+            "resume": [c for i in resume if not _is_deleted((c := card(i, sources, warm)), deleted)],
+            "movies": [c for i in movies if not _is_deleted((c := card(i, sources, warm)), deleted)],
+            "series": [c for i in series if not _is_deleted((c := card(i, sources, warm)), deleted)],
             "server_id": sid,
             "stale": False,
         }
@@ -539,10 +559,11 @@ def full_library(who: dict, kind: str) -> dict:
             f"/Items?userId={uid}&Recursive=true&IncludeItemTypes={jf_type}&SortBy=DateCreated,SortName&SortOrder=Descending&Limit=500&{fields}",
         )
         items = res.get("Items", [])
+        deleted = _recently_deleted()
         sources, warm = {}, []
         payload = {
             "kind": kind,
-            "items": [card(i, sources, warm) for i in items],
+            "items": [c for i in items if not _is_deleted((c := card(i, sources, warm)), deleted)],
             "server_id": sid,
             "stale": False,
         }
@@ -627,6 +648,133 @@ def set_played(who: dict, item_id: str, played: bool) -> dict:
     method = "POST" if played else "DELETE"
     jellyfin.api_call(method, f"/Users/{uid}/PlayedItems/{item_id}")
     return {"ok": True, "played": played}
+
+
+def _safe_remove_under(target_path: str | None, lib_root: str, is_movie: bool) -> bool:
+    """Removes a movie file/folder or series folder strictly inside lib_root."""
+    if not target_path or not lib_root:
+        return False
+    root = os.path.realpath(lib_root)
+    real = os.path.realpath(target_path)
+    if not real.startswith(root + os.sep):
+        return False
+    # For a movie stored inside its own folder `<root>/<Title (Year)>/file.mkv`, remove that folder.
+    to_remove = real
+    if is_movie and os.path.isfile(real):
+        parent = os.path.dirname(real)
+        if parent != root and parent.startswith(root + os.sep):
+            to_remove = parent
+    if not os.path.exists(to_remove) or to_remove == root or not to_remove.startswith(root + os.sep):
+        return False
+    if os.path.isdir(to_remove):
+        shutil.rmtree(to_remove)
+    else:
+        os.remove(to_remove)
+    return True
+
+
+def delete_item(who: dict, item_id: str) -> dict:
+    """Deletes a movie or series from Radarr/Sonarr (so it isn't re-downloaded), removes its files
+    on disk if still present, notifies Jellyfin, and clears local caches."""
+    if not SAFE_ID_RE.match(item_id):
+        raise ValueError("Invalid item id")
+    uid = jellyfin.user_id(who)
+    it = jellyfin.api_call("GET", f"/Users/{uid}/Items/{item_id}?Fields=Path,ProviderIds,MediaSources")
+    item_type = it.get("Type") or ""
+    if item_type not in ("Movie", "Series"):
+        raise ValueError("Only movies and series can be deleted")
+
+    is_movie = item_type == "Movie"
+    name = it.get("Name") or ""
+    year = it.get("ProductionYear")
+    providers = it.get("ProviderIds") or {}
+    tmdb = str(providers["Tmdb"]) if providers.get("Tmdb") else None
+    tvdb = str(providers["Tvdb"]) if providers.get("Tvdb") else None
+    item_path = it.get("Path") or ((it.get("MediaSources") or [{}])[0].get("Path"))
+    lib_root = library("movies" if is_movie else "series")
+
+    # 1. Remove from Radarr / Sonarr first (with deleteFiles=true) so it stops being monitored.
+    app = "radarr" if is_movie else "sonarr"
+    endpoint = "/movie" if is_movie else "/series"
+    removed_from_arr = False
+    try:
+        entries = arr(app, "GET", endpoint, timeout=10) or []
+        real_item = os.path.realpath(item_path) if item_path else ""
+        match = None
+        for entry in entries:
+            if is_movie and tmdb and str(entry.get("tmdbId") or "") == tmdb:
+                match = entry
+                break
+            if not is_movie and tvdb and str(entry.get("tvdbId") or "") == tvdb:
+                match = entry
+                break
+        if not match and real_item:
+            for entry in entries:
+                epath = entry.get("path")
+                if epath:
+                    real_epath = os.path.realpath(epath)
+                    if real_item == real_epath or real_item.startswith(real_epath + os.sep):
+                        match = entry
+                        break
+        if not match and name:
+            low = name.strip().lower()
+            match = next(
+                (e for e in entries if (e.get("title") or "").strip().lower() == low and (not year or e.get("year") == year)),
+                None,
+            )
+        if match and match.get("id"):
+            arr(app, "DELETE", f"{endpoint}/{match['id']}?deleteFiles=true&addImportExclusion=false", timeout=30)
+            removed_from_arr = True
+    except Exception as e:
+        log(f"delete_item {app} cleanup failed for {name!r}: {e}")
+
+    # 2. Ensure the files/folder on disk are actually removed (e.g. items not tracked by *arr).
+    removed_from_disk = False
+    try:
+        removed_from_disk = _safe_remove_under(item_path, lib_root, is_movie)
+    except OSError as e:
+        log(f"delete_item disk removal failed for {item_path!r}: {e}")
+
+    # 3. Tell Jellyfin immediately so the item disappears from its database.
+    try:
+        jellyfin.api_call("DELETE", f"/Items/{item_id}")
+    except Exception:
+        pass
+    if item_path:
+        try:
+            jellyfin.api_call("POST", "/Library/Media/Updated", {"Updates": [{"Path": item_path, "UpdateType": "Deleted"}]})
+        except Exception:
+            pass
+    try:
+        jellyfin.api_call("POST", "/Library/Refresh")
+    except Exception:
+        pass
+
+    # 4. Immediately purge local caches and suppress stale Jellyfin rows while the refresh finishes.
+    with _deleted_lock:
+        _deleted_ids[item_id] = time.time()
+    with _jf_index_lock:
+        if tmdb:
+            _jf_index["by_tmdb"].pop(tmdb, None)
+        if tvdb:
+            _jf_index["by_tvdb"].pop(tvdb, None)
+    with _arr_art_lock:
+        _arr_art["at"] = 0.0
+    for kind in ("poster", "backdrop", "thumb"):
+        try:
+            os.remove(_art_path(kind, item_id))
+        except OSError:
+            pass
+    if os.path.isdir(CATALOG_CACHE):
+        for fn in os.listdir(CATALOG_CACHE):
+            if fn.endswith(".json"):
+                try:
+                    os.remove(os.path.join(CATALOG_CACHE, fn))
+                except OSError:
+                    pass
+
+    log(f"deleted {item_type.lower()} {name!r} ({item_id}): arr={removed_from_arr} disk={removed_from_disk}")
+    return {"ok": True, "id": item_id, "name": name}
 
 
 def search(q: str) -> list:
@@ -809,6 +957,11 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path.startswith("/api/item/"):
                 item_id = path[len("/api/item/"):]
                 return self.send(200, item_detail(who, item_id))
+            if method == "DELETE" and path.startswith("/api/item/"):
+                if not admin:
+                    raise PermissionError("Admin only")
+                item_id = path[len("/api/item/"):]
+                return self.send(200, delete_item(who, item_id))
             if method == "POST" and path.startswith("/api/item/") and path.endswith("/played"):
                 item_id = path[len("/api/item/"):-len("/played")]
                 return self.send(200, set_played(who, item_id, bool(self.body().get("played"))))
@@ -922,6 +1075,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.route("POST")
+
+    def do_DELETE(self):
+        self.route("DELETE")
 
     def log_message(self, fmt, *args):
         if "/api/image" not in self.path and "/api/art/" not in self.path:

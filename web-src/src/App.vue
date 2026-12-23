@@ -84,6 +84,7 @@ function onPlayerClose() {
 
 function onLibraryChanged() {
   refreshKey.value++
+  refreshStatus()
 }
 
 async function refreshStatus() {
@@ -211,6 +212,7 @@ onMounted(async () => {
 
   <ItemSheet
     :item="sheetItem"
+    :admin="Boolean(status?.admin)"
     @close="sheetItem = null"
     @play="playItem"
     @changed="onLibraryChanged"
