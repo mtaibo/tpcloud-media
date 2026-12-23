@@ -6,7 +6,7 @@ import Spinner from '@ui/Spinner.vue'
 import { confirmDestructive, toast } from '@ui/dialog.js'
 import { t } from '@ui/i18n.js'
 import MediaIcon from './MediaIcon.vue'
-import { del, get, post } from './media.js'
+import { del, formatSize, get, post } from './media.js'
 
 const props = defineProps({
   item: { type: Object, default: null },
@@ -41,6 +41,31 @@ watch(() => props.item, async item => {
   } finally {
     loading.value = false
   }
+})
+
+const fileMetaPills = computed(() => {
+  const d = detail.value
+  if (!d) return []
+  const pills = []
+  if (d.size_bytes) pills.push(formatSize(d.size_bytes))
+  if (d.kind === 'series') {
+    if (d.seasons?.length) {
+      pills.push(d.seasons.length === 1 ? t('1 season', '1 temporada') : t(`${d.seasons.length} seasons`, `${d.seasons.length} temporadas`))
+    }
+    if (d.episode_count) {
+      pills.push(d.episode_count === 1 ? t('1 episode', '1 episodio') : t(`${d.episode_count} episodes`, `${d.episode_count} episodios`))
+    }
+  } else {
+    if (d.video?.height) {
+      const res = d.video.height >= 2000 ? '4K' : `${d.video.height}p`
+      const range = d.video.range && /DOVI/i.test(d.video.range) ? 'Dolby Vision' : d.video.range
+      pills.push(range ? `${res} ${range}` : res)
+    }
+    if (d.video?.codec) pills.push(d.video.codec.toUpperCase())
+    if (d.container) pills.push(d.container)
+    if (d.bitrate) pills.push(`${(d.bitrate / 1e6).toFixed(1)} Mbps`)
+  }
+  return pills
 })
 
 const currentSeason = computed(() => (
@@ -130,6 +155,7 @@ async function removeItem() {
             <template v-if="detail.runtime_min"> · {{ detail.runtime_min }} min</template>
             <template v-if="detail.rating"> · ★ {{ detail.rating }}</template>
             <template v-if="detail.video?.height"> · {{ detail.video.height >= 2000 ? '4K' : `${detail.video.height}p` }}</template>
+            <template v-if="detail.size_bytes"> · {{ formatSize(detail.size_bytes) }}</template>
           </p>
         </div>
       </div>
@@ -177,6 +203,10 @@ async function removeItem() {
 
       <p v-if="detail.overview" class="callout overview">{{ detail.overview }}</p>
 
+      <div v-if="fileMetaPills.length" class="file-pills">
+        <span v-for="pill in fileMetaPills" :key="pill" class="file-pill caption">{{ pill }}</span>
+      </div>
+
       <p v-if="detail.genres?.length" class="footnote secondary extra">
         {{ detail.genres.join(' · ') }}
       </p>
@@ -218,7 +248,11 @@ async function removeItem() {
                 </span>
                 <Icon v-if="ep.played" name="check-circle" :size="15" class="ep-done" />
               </div>
-              <span v-if="ep.runtime_min" class="caption secondary">{{ ep.runtime_min }} min</span>
+              <span v-if="ep.runtime_min || ep.size_bytes" class="caption secondary">
+                <template v-if="ep.runtime_min">{{ ep.runtime_min }} min</template>
+                <template v-if="ep.runtime_min && ep.size_bytes"> · </template>
+                <template v-if="ep.size_bytes">{{ formatSize(ep.size_bytes) }}</template>
+              </span>
               <span v-if="ep.overview" class="caption secondary ep-desc">{{ ep.overview }}</span>
             </div>
           </button>
@@ -257,6 +291,15 @@ async function removeItem() {
 .delete-btn:hover { background: color-mix(in srgb, var(--red) 12%, transparent); }
 
 .overview { color: var(--label); line-height: 1.4; }
+.file-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.file-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--fill-3);
+  color: var(--label-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .extra { margin-top: -6px; }
 
 .episodes-wrap { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }

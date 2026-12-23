@@ -76,10 +76,17 @@ function openInfo(item) {
   sheetItem.value = item
 }
 
-function onPlayerClose() {
+function onPlayerClose(stoppedPromise) {
   playerState.value = null
-  refreshKey.value++
-  refreshStatus()
+  const refresh = () => {
+    refreshKey.value++
+    refreshStatus()
+  }
+  if (stoppedPromise && typeof stoppedPromise.finally === 'function') {
+    Promise.race([stoppedPromise, new Promise(r => setTimeout(r, 1500))]).finally(refresh)
+  } else {
+    refresh()
+  }
 }
 
 function onLibraryChanged() {

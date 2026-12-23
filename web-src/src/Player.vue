@@ -118,30 +118,35 @@ async function stopEncoding(session, sessionId) {
   } catch { /* already ended */ }
 }
 
+function currentTicks() {
+  const sec = Number.isFinite(video.value?.currentTime) && video.value.currentTime > 0
+    ? video.value.currentTime
+    : (currentTime.value || 0)
+  return Math.max(0, Math.floor(sec * 10_000_000))
+}
+
 async function reportState(endpoint, paused = false, keepalive = false, override = null) {
   const sess = override?.sess || jfSession
   const msid = override?.msid || mediaSourceId
   const psid = override?.psid || playSessionId
   if (!sess || !msid || !psid) return
-  const ticks = Math.max(0, Math.floor((video.value?.currentTime || currentTime.value || 0) * 10_000_000))
+  const ticks = override?.ticks ?? currentTicks()
+  const payload = {
+    ItemId: props.item.id,
+    MediaSourceId: msid,
+    PlaySessionId: psid,
+    PositionTicks: ticks,
+    IsPaused: paused,
+    IsMuted: muted.value,
+    VolumeLevel: Math.round(volume.value * 100),
+    AudioStreamIndex: activeAudio.value,
+    SubtitleStreamIndex: activeSub.value >= 0 ? activeSub.value : null,
+    PlayMethod: streamMode.value === 'Directo' ? 'DirectPlay' : 'Transcode',
+    CanSeek: true,
+  }
+  if (override?.eventName) payload.EventName = override.eventName
   try {
-    await jfFetch(sess, endpoint, {
-      method: 'POST',
-      keepalive,
-      body: {
-        ItemId: props.item.id,
-        MediaSourceId: msid,
-        PlaySessionId: psid,
-        PositionTicks: ticks,
-        IsPaused: paused,
-        IsMuted: muted.value,
-        VolumeLevel: Math.round(volume.value * 100),
-        AudioStreamIndex: activeAudio.value,
-        SubtitleStreamIndex: activeSub.value >= 0 ? activeSub.value : null,
-        PlayMethod: streamMode.value === 'Directo' ? 'DirectPlay' : 'Transcode',
-        CanSeek: true,
-      },
-    })
+    await jfFetch(sess, endpoint, { method: 'POST', keepalive, body: payload })
   } catch { /* non-fatal */ }
 }
 
@@ -219,11 +224,16 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
       body.SubtitleStreamIndex = subIndex
     }
 
-    const info = await jfFetch(jfSession, `/Items/${props.item.id}/PlaybackInfo?UserId=${jfSession.user_id}`, {
-      method: 'POST',
-      body,
-      signal,
-    })
+    const [info, freshItem] = await Promise.all([
+      jfFetch(jfSession, `/Items/${props.item.id}/PlaybackInfo?UserId=${jfSession.user_id}`, {
+        method: 'POST',
+        body,
+        signal,
+      }),
+      startSeconds === null && !props.restart
+        ? jfFetch(jfSession, `/Users/${jfSession.user_id}/Items/${props.item.id}`, { signal }).catch(() => null)
+        : Promise.resolve(null),
+    ])
     if (stopped || mine !== loadSeq) return
 
     const source = info?.MediaSources?.[0]
@@ -270,8 +280,9 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
       activeSub.value = subIndex
     }
 
-    const resumeTicks = props.restart ? 0 : (props.item.position_ticks || 0)
-    pendingStart = startSeconds !== null ? startSeconds : (resumeTicks > 50_000_000 ? resumeTicks / 10_000_000 : 0)
+    const freshTicks = freshItem?.UserData?.PlaybackPositionTicks
+    const resumeTicks = props.restart ? 0 : (freshTicks ?? props.item.position_ticks ?? 0)
+    pendingStart = startSeconds !== null ? startSeconds : (resumeTicks > 30_000_000 ? resumeTicks / 10_000_000 : 0)
 
     const needsBurnIn = activeSub.value >= 0 && subtitleTracks.value.find(s => s.index === activeSub.value)?.burnIn
     const containerOk = ['mp4', 'm4v', 'webm'].includes((source.Container || '').toLowerCase())
@@ -395,8 +406,8 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
     reportedStart = false
     clearInterval(progressTimer)
     progressTimer = setInterval(() => {
-      if (reportedStart && !stopped) reportState('/Sessions/Playing/Progress', !playing.value)
-    }, 10_000)
+      if (reportedStart && !stopped) reportState('/Sessions/Playing/Progress', !playing.value, false, { eventName: 'timeupdate' })
+    }, 5_000)
   } catch (e) {
     if (stopped || mine !== loadSeq || e?.name === 'AbortError') return
     if (e?.status === 401 && !retried) {
@@ -529,24 +540,33 @@ function closePlayer() {
   loadAbort?.abort()
   clearInterval(progressTimer)
   clearTimeout(hudTimer)
-  const snap = { sess: jfSession, msid: mediaSourceId, psid: playSessionId }
+  // Snapshot exact playback position BEFORE destroyStream() clears <video> src.
+  const snap = { sess: jfSession, msid: mediaSourceId, psid: playSessionId, ticks: currentTicks() }
+  const wasStarted = reportedStart
   playSessionId = ''
   destroyStream()
   if (document.fullscreenElement) {
     document.exitFullscreen().catch(() => {})
   }
-  // Never block closing the overlay on network requests: report & stop ffmpeg in the background.
-  reportState('/Sessions/Playing/Stopped', true, true, snap)
-  stopEncoding(snap.sess, snap.psid)
-  emit('close')
+  // Ensure Jellyfin has a registered Playing session before Stopped, and pass the promise so
+  // App.vue refreshes Home/Library right after Jellyfin persists the saved resume position.
+  const done = (async () => {
+    if (snap.sess && snap.msid && snap.psid && snap.ticks > 0) {
+      if (!wasStarted) await reportState('/Sessions/Playing', false, true, snap)
+      await reportState('/Sessions/Playing/Stopped', true, true, snap)
+    }
+    await stopEncoding(snap.sess, snap.psid)
+  })()
+  emit('close', done)
 }
 
 function playNext() {
   if (!nextEpisode.value) return
   const next = nextEpisode.value
-  reportState('/Sessions/Playing/Stopped', true, true)
-  stopEncoding(jfSession, playSessionId)
+  const snap = { sess: jfSession, msid: mediaSourceId, psid: playSessionId, ticks: currentTicks() }
   playSessionId = ''
+  reportState('/Sessions/Playing/Stopped', true, true, snap)
+  stopEncoding(snap.sess, snap.psid)
   emit('play', next)
 }
 
@@ -558,28 +578,41 @@ function onVideoPlay() {
     reportedStart = true
     reportState('/Sessions/Playing', false)
   } else {
-    reportState('/Sessions/Playing/Progress', false)
+    reportState('/Sessions/Playing/Progress', false, false, { eventName: 'unpause' })
   }
   showHud()
 }
 
 function onVideoPause() {
   playing.value = false
-  reportState('/Sessions/Playing/Progress', true)
+  if (reportedStart) reportState('/Sessions/Playing/Progress', true, false, { eventName: 'pause' })
   showHud(true)
+}
+
+function onVideoSeeked() {
+  buffering.value = false
+  if (video.value && Number.isFinite(video.value.currentTime)) {
+    currentTime.value = video.value.currentTime
+  }
+  if (reportedStart) {
+    reportState('/Sessions/Playing/Progress', !playing.value, false, { eventName: 'timeupdate' })
+  }
 }
 
 function onTimeUpdate() {
   const v = video.value
   if (!v) return
-  currentTime.value = v.currentTime
+  if (Number.isFinite(v.currentTime) && (v.currentTime > 0 || !stopped)) {
+    currentTime.value = v.currentTime
+  }
   if (Number.isFinite(v.duration) && v.duration > 0) duration.value = v.duration
   if (v.buffered.length) buffered.value = v.buffered.end(v.buffered.length - 1)
 }
 
 function onEnded() {
   playing.value = false
-  reportState('/Sessions/Playing/Stopped', true, true)
+  const snap = { sess: jfSession, msid: mediaSourceId, psid: playSessionId, ticks: Math.floor((duration.value || currentTime.value || 0) * 10_000_000) }
+  reportState('/Sessions/Playing/Stopped', true, true, snap)
   if (nextEpisode.value) playNext()
   else showHud(true)
 }
@@ -605,9 +638,10 @@ function onFullscreenChange() {
 }
 
 function onPageHide() {
-  if (!stopped) {
-    reportState('/Sessions/Playing/Stopped', true, true)
-    stopEncoding(jfSession, playSessionId)
+  if (!stopped && playSessionId) {
+    const snap = { sess: jfSession, msid: mediaSourceId, psid: playSessionId, ticks: currentTicks() }
+    reportState('/Sessions/Playing/Stopped', true, true, snap)
+    stopEncoding(snap.sess, snap.psid)
   }
 }
 
@@ -640,8 +674,10 @@ onBeforeUnmount(() => {
   clearTimeout(hudTimer)
   clearTimeout(flashTimer)
   if (playSessionId) {
-    reportState('/Sessions/Playing/Stopped', true, true)
-    stopEncoding(jfSession, playSessionId)
+    const snap = { sess: jfSession, msid: mediaSourceId, psid: playSessionId, ticks: currentTicks() }
+    playSessionId = ''
+    reportState('/Sessions/Playing/Stopped', true, true, snap)
+    stopEncoding(snap.sess, snap.psid)
   }
   destroyStream()
 })
@@ -671,7 +707,7 @@ onBeforeUnmount(() => {
         @playing="buffering = false; loading = false"
         @canplay="loading = false; buffering = false"
         @loadeddata="loading = false"
-        @seeked="buffering = false"
+        @seeked="onVideoSeeked"
         @ended="onEnded"
       />
 

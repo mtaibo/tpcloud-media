@@ -211,6 +211,14 @@ export function bytes(n) {
   return n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : `${Math.round(n / 1e9)} GB`
 }
 
+export function formatSize(n) {
+  if (!n || n <= 0) return ''
+  if (n >= 1e12) return `${(n / 1e12).toFixed(2)} TB`
+  if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 10e9 ? 1 : 2)} GB`
+  if (n >= 1e6) return `${Math.round(n / 1e6)} MB`
+  return `${Math.max(1, Math.round(n / 1e3))} KB`
+}
+
 export function formatTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '0:00'
   const total = Math.floor(sec)

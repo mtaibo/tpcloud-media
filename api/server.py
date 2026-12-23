@@ -580,11 +580,41 @@ def full_library(who: dict, kind: str) -> dict:
         raise
 
 
+def _path_size_bytes(target_path: str | None, lib_root: str, is_movie: bool) -> int | None:
+    """Measures exact disk usage in bytes for a movie folder/file or series folder inside lib_root."""
+    if not target_path or not lib_root:
+        return None
+    try:
+        root = os.path.realpath(lib_root)
+        real = os.path.realpath(target_path)
+        if not real.startswith(root + os.sep):
+            return None
+        scan = real
+        if is_movie and os.path.isfile(real):
+            parent = os.path.dirname(real)
+            if parent != root and parent.startswith(root + os.sep):
+                scan = parent
+        if os.path.isfile(scan):
+            return os.path.getsize(scan)
+        if os.path.isdir(scan):
+            total = 0
+            for base_dir, _, files in os.walk(scan):
+                for fn in files:
+                    try:
+                        total += os.path.getsize(os.path.join(base_dir, fn))
+                    except OSError:
+                        pass
+            return total if total > 0 else None
+    except OSError:
+        return None
+    return None
+
+
 def item_detail(who: dict, item_id: str) -> dict:
     if not SAFE_ID_RE.match(item_id):
         raise ValueError("Invalid item id")
     uid = jellyfin.user_id(who)
-    fields = "Fields=Overview,Genres,People,ProviderIds,MediaSources,MediaStreams&EnableImageTypes=Primary,Backdrop,Thumb"
+    fields = "Fields=Overview,Genres,People,ProviderIds,MediaSources,MediaStreams,Path&EnableImageTypes=Primary,Backdrop,Thumb"
     it = jellyfin.api_call("GET", f"/Users/{uid}/Items/{item_id}?{fields}")
     sources, warm = {}, []
     out = card(it, sources, warm)
@@ -601,12 +631,18 @@ def item_detail(who: dict, item_id: str) -> dict:
         seasons_map: dict[int, dict] = {}
         first_unplayed = None
         in_progress = None
+        ep_size_sum = 0
         for ep in episodes:
             s_num = ep.get("ParentIndexNumber")
             s_key = s_num if s_num is not None else 0
             s_name = ep.get("SeasonName") or (f"Temporada {s_key}" if s_key else "Especiales")
             entry = card(ep, sources, warm)
             entry["title"] = ep.get("Name") or f"Episodio {ep.get('IndexNumber') or ''}"
+            ep_sources = ep.get("MediaSources") or []
+            ep_size = ep_sources[0].get("Size") if ep_sources else None
+            if ep_size:
+                entry["size_bytes"] = int(ep_size)
+                ep_size_sum += int(ep_size)
             seasons_map.setdefault(s_key, {"number": s_key, "name": s_name, "episodes": []})["episodes"].append(entry)
             if entry["progress"] > 0 and not entry["played"] and in_progress is None:
                 in_progress = entry
@@ -614,11 +650,15 @@ def item_detail(who: dict, item_id: str) -> dict:
                 first_unplayed = entry
         seasons = [seasons_map[k] for k in sorted(seasons_map, key=lambda n: (n == 0, n))]
         out["seasons"] = seasons
+        out["episode_count"] = len(episodes)
+        disk_size = _path_size_bytes(it.get("Path"), library("series"), False)
+        out["size_bytes"] = disk_size or (ep_size_sum if ep_size_sum > 0 else None)
         fallback_ep = seasons[0]["episodes"][0] if seasons and seasons[0]["episodes"] else None
         out["next_up"] = in_progress or first_unplayed or fallback_ep
     else:
         media_sources = it.get("MediaSources") or []
-        streams = media_sources[0].get("MediaStreams", []) if media_sources else []
+        ms0 = media_sources[0] if media_sources else {}
+        streams = ms0.get("MediaStreams", [])
         video = next((s for s in streams if s.get("Type") == "Video"), None)
         audios = [
             {"index": s.get("Index"), "label": s.get("DisplayTitle") or s.get("Language") or f"Audio {s.get('Index')}", "lang": s.get("Language")}
@@ -628,11 +668,17 @@ def item_detail(who: dict, item_id: str) -> dict:
             {"index": s.get("Index"), "label": s.get("DisplayTitle") or s.get("Language") or f"Sub {s.get('Index')}", "lang": s.get("Language")}
             for s in streams if s.get("Type") == "Subtitle"
         ]
+        v_range = (video.get("VideoRangeType") or video.get("VideoRange") or "") if video else ""
         out["video"] = {
             "width": video.get("Width") if video else None,
             "height": video.get("Height") if video else None,
             "codec": video.get("Codec") if video else None,
+            "range": v_range if v_range and v_range.upper() != "SDR" else None,
         } if video else None
+        out["container"] = (ms0.get("Container") or "").upper() or None
+        out["bitrate"] = ms0.get("Bitrate") or None
+        disk_size = _path_size_bytes(it.get("Path") or ms0.get("Path"), library("movies"), True)
+        out["size_bytes"] = disk_size or (int(ms0["Size"]) if ms0.get("Size") else None)
         out["audios"] = audios
         out["subtitles"] = subs
 

@@ -241,6 +241,27 @@ def jellyfin() -> str:
     except Exception as e:
         log(f"jellyfin: skipped encoding tuning: {e}")
 
+    # Lower stock resume thresholds (default 5% / 300s discards the first ~6 min of a 2h film)
+    # so playback position is saved reliably across TV apps and the web player.
+    try:
+        cfg = jf("GET", "/System/Configuration", token=token)
+        if isinstance(cfg, dict):
+            changed = False
+            if cfg.get("MinResumePct") == 5:
+                cfg["MinResumePct"] = 1
+                changed = True
+            if cfg.get("MaxResumePct") == 90:
+                cfg["MaxResumePct"] = 95
+                changed = True
+            if cfg.get("MinResumeDurationSeconds") == 300:
+                cfg["MinResumeDurationSeconds"] = 60
+                changed = True
+            if changed:
+                jf("POST", "/System/Configuration", cfg, token=token)
+                log("jellyfin: tuned resume thresholds (1%..95%, min 60s)")
+    except Exception as e:
+        log(f"jellyfin: skipped resume tuning: {e}")
+
     return key
 
 
