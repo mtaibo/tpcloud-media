@@ -3,7 +3,7 @@
   "name": "media",
   "title": "Media",
   "description": "Films and series, from request to playing",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "icon": "film",
   "tint": "red",
   "min_tpcloud": "0.11.1",
@@ -49,7 +49,7 @@
   ],
   "routes": [
     { "path": "/jellyfin/web", "service": "jellyfin", "auth": "public", "strip": false,
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' wss: ws:; frame-ancestors *; object-src 'none'; base-uri 'self'" },
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' wss: ws:; frame-ancestors * file: app:; object-src 'none'; base-uri 'self'" },
     { "path": "/jellyfin", "service": "jellyfin", "auth": "public", "strip": false },
     { "path": "/sonarr", "service": "sonarr", "auth": "admin", "strip": false,
       "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' wss: ws:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" },
