@@ -194,11 +194,8 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
     ContainerProfiles: [],
     CodecProfiles: codecProfiles,
     SubtitleProfiles: [
+      // `<track>` only reads WebVTT. Listing srt/ass here makes Jellyfin deliver them unconverted.
       { Format: 'vtt', Method: 'External' },
-      { Format: 'srt', Method: 'External' },
-      { Format: 'subrip', Method: 'External' },
-      { Format: 'ass', Method: 'External' },
-      { Format: 'ssa', Method: 'External' },
       { Format: 'pgssub', Method: 'Encode' },
       { Format: 'dvdsub', Method: 'Encode' },
       { Format: 'dvbsub', Method: 'Encode' },
