@@ -13,7 +13,7 @@ rm -rf dist && mkdir -p dist
 # The Media page, built against TPCloud's shared look (a tpcloud checkout beside this one, or
 # TPCLOUD_UI pointing at its web/ui).
 (cd web-src && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null)
-files=(tpcloud-module.json LICENSE common.py run.py setup.py jellyfin.py discover.py api web)
+files=(tpcloud-module.json LICENSE common.py run.py setup.py jellyfin.py discover.py remux.py api web)
 tar --exclude=__pycache__ -czf dist/tpcloud-module.tar.gz "${files[@]}"
 (cd dist && (command -v sha256sum >/dev/null && sha256sum tpcloud-module.tar.gz || shasum -a 256 tpcloud-module.tar.gz) > SHA256SUMS)
 echo "  built dist/ for $version: $(cut -c1-16 dist/SHA256SUMS)…"
