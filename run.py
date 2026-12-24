@@ -9,11 +9,12 @@ import configparser
 import ctypes.util
 import glob
 import os
+import shutil
 import sys
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ARTIFACTS, DATA, PREFIX, api_key, log, port  # noqa: E402
+from common import ARTIFACTS, CACHE, DATA, PREFIX, api_key, log, port  # noqa: E402
 
 
 def app_env() -> dict:
@@ -63,6 +64,13 @@ def jellyfin() -> None:
         "EnableUPnP": "false",
         "AutoDiscovery": "false",
     })
+    if CACHE:
+        # A film's segments can take as much as the film: on the files disk, not on the system's
+        # (often an SD card). Jellyfin empties this folder when it starts, so it's only for this.
+        set_xml(os.path.join(config, "encoding.xml"), "EncodingOptions", {
+            "TranscodingTempPath": os.path.join(CACHE, "transcodes"),
+        })
+        shutil.rmtree(os.path.join(home, "cache", "transcodes"), ignore_errors=True)
     app = os.path.join(ARTIFACTS, "jellyfin")
     args = [
         os.path.join(app, "jellyfin"),

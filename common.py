@@ -15,6 +15,8 @@ DATA = os.environ.get("TPCLOUD_DATA", "")
 CODE = os.environ.get("TPCLOUD_CODE", os.path.dirname(os.path.abspath(__file__)))
 ARTIFACTS = os.path.join(CODE, "artifacts")
 STORAGE = os.environ.get("TPCLOUD_STORAGE_MEDIA", "")
+# On the files disk: what is big and can be thrown away (a film being played takes many GB).
+CACHE = os.environ.get("TPCLOUD_STORAGE_CACHE", "")
 AUTH_URL = os.environ.get("TPCLOUD_AUTH_URL", "http://127.0.0.1:8401")
 MODULE_KEY = os.environ.get("TPCLOUD_MODULE_KEY", "")
 APPS = ("jellyfin", "sonarr", "radarr", "prowlarr", "qbittorrent", "api")
