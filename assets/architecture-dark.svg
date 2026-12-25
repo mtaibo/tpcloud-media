@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 356" width="840" height="356" role="img" aria-label="TPMedia repository architecture across the manifest, setup, backend and Media page.">
+  <rect x="0.5" y="0.5" width="839" height="355" rx="12" fill="#121317" stroke="#282c35" stroke-width="1" />
+  <text x="24" y="24" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.5">FILE</text>
+  <text x="232" y="24" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.5">ROLE</text>
+  <text x="672" y="24" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.5">STACK</text>
+  <line x1="0.5" y1="36" x2="839.5" y2="36" stroke="#282c35" stroke-width="1" />
+  <text x="24" y="61" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">tpcloud-module.json</text>
+  <text x="232" y="61" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Downloads (pinned by sha256), services, routes and who can open them</text>
+  <text x="672" y="61" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">JSON</text>
+  <line x1="24" y1="76" x2="816" y2="76" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="101" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">run.py</text>
+  <text x="232" y="101" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Writes the settings TPCloud owns in each app, then starts it</text>
+  <text x="672" y="101" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">Python</text>
+  <line x1="24" y1="116" x2="816" y2="116" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="141" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">setup.py</text>
+  <text x="232" y="141" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Connects the apps after every start, changing only what is not right</text>
+  <text x="672" y="141" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">Python</text>
+  <line x1="24" y1="156" x2="816" y2="156" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="181" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">jellyfin.py</text>
+  <text x="232" y="181" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">One Jellyfin user per TPCloud account, created and removed with it</text>
+  <text x="672" y="181" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">Python</text>
+  <line x1="24" y1="196" x2="816" y2="196" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="221" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">api/ · discover.py</text>
+  <text x="232" y="221" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Backend of the Media page: library, requests, recommendations</text>
+  <text x="672" y="221" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">Python stdlib</text>
+  <line x1="24" y1="236" x2="816" y2="236" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="261" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">remux.py · subtitles.py</text>
+  <text x="232" y="261" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Blu-ray streams to MKV and picture subtitles to text</text>
+  <text x="672" y="261" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">ffmpeg · Tesseract</text>
+  <line x1="24" y1="276" x2="816" y2="276" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="301" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">archive.py · uninstall.py</text>
+  <text x="232" y="301" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Ratings and progress per account, and removals that free the disk</text>
+  <text x="672" y="301" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">SQLite</text>
+  <line x1="24" y1="316" x2="816" y2="316" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="341" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">web-src/</text>
+  <text x="232" y="341" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">The Media page, built with TPCloud&#x27;s shared web/ui</text>
+  <text x="672" y="341" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">Vue 3 · Vite · hls.js</text>
+</svg>

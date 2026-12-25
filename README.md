@@ -1,41 +1,107 @@
-# TPMedia
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.svg" />
+  <img alt="TPMedia: Films and series on my own server, from request to playing." src="./assets/hero-light.svg" width="840" />
+</picture>
 
 <p>
-  <a href="https://github.com/mtaibo/tpcloud">TPCloud</a> &nbsp;·&nbsp;
+  <a href="https://github.com/mtaibo/tpcloud"><strong>TPCloud</strong></a> &nbsp;·&nbsp;
   <a href="https://tpcloud.migueltaibo.com">tpcloud.migueltaibo.com</a> &nbsp;·&nbsp;
-  <a href="https://www.migueltaibo.com">migueltaibo.com</a>
+  <a href="https://github.com/mtaibo/tpmedia/releases">Releases</a>
 </p>
 
-Films and series on my own server, from asking for a title to watching it. This is TPCloud's first external module: one command installs Jellyfin, Sonarr, Radarr, Prowlarr and qBittorrent from their official builds, wires them together and serves them under `/media` on the same address and sign-in as the rest of TPCloud.
+Films and series on my own server, from asking for a title to watching it. This is [TPCloud](https://github.com/mtaibo/tpcloud)'s first external module: one command installs Jellyfin, Sonarr, Radarr, Prowlarr and qBittorrent from their official builds, wires them together and serves them under `/media`, on the same address and sign-in as everything else.
+
+<p>
+  <sub>
+    <strong>Contents</strong> &nbsp;·&nbsp;
+    <a href="#why-i-built-it">Why I built it</a> &nbsp;·&nbsp;
+    <a href="#what-it-does">What it does</a> &nbsp;·&nbsp;
+    <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+    <a href="#how-it-was-built">How it was built</a> &nbsp;·&nbsp;
+    <a href="#how-to-run">How to run</a>
+  </sub>
+</p>
+
+## Why I built it
+
+I first set these apps up by hand on my Raspberry Pi, and they worked, but each one had its own settings, port and login. I wanted the whole thing as a single plug and play piece of my cloud.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/why-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/why-light.svg" />
+  <img alt="Why TPMedia was built: one command, one sign-in, playback without re-encoding, and an archive that survives uninstalling." src="./assets/why-light.svg" width="840" />
+</picture>
 
 ## What it does
 
-Ask for a film or a series, it gets found through the indexers you add to Prowlarr, downloaded by qBittorrent, renamed and filed by Radarr or Sonarr into the library, and Jellyfin picks it up to play on any device. TPCloud manages every account: the apps behind it have no logins of their own (only TPCloud admins reach Sonarr, Radarr, Prowlarr and qBittorrent), and Jellyfin, which phones and TVs talk to directly, gets its users from TPCloud's.
+Ask for a film or a series and it is searched in the indexers you added, downloaded, renamed, filed into the library and ready to play on any device. The module ships no indexers: which ones to use is each person's choice.
 
-Everything watched goes to an archive with a rating out of five stars, where it was left and its poster. Uninstalling a title deletes it and its download from the disk and keeps that record, so downloading it again picks up where it was.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/flow-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/flow-light.svg" />
+  <img alt="How TPMedia works: request a title, Prowlarr searches your indexers, qBittorrent downloads and Radarr or Sonarr file it, Jellyfin plays it." src="./assets/flow-light.svg" width="840" />
+</picture>
 
-The module ships no indexers: which ones to use is each person's choice.
+<br/>
 
-## How it works
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/pillars-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/pillars-light.svg" />
+  <img alt="TPMedia pillars: Watch, Explore, Archive and Uninstall." src="./assets/pillars-light.svg" width="840" />
+</picture>
 
-- `tpcloud-module.json` says what TPCloud downloads (each app's official Linux build for arm64 or x86-64, checked by sha256), which processes it runs, the paths under `/media` and who may open each one.
-- `run.py` writes the settings TPCloud owns into each app's config before starting it: 127.0.0.1 and its own port, its URL base, sign-in left to TPCloud, a fixed API key, no self-updates.
-- `setup.py` runs after every start and only changes what isn't right yet: qBittorrent's folders, Sonarr and Radarr's library, download client and Jellyfin refresh, Prowlarr's links to both, and Jellyfin's first-run wizard and libraries.
-- `jellyfin.py` gives every TPCloud account a Jellyfin user of its own (random password, admin as in TPCloud, hidden from Jellyfin's sign-in screen, removed with the account).
-- `api/server.py` and `discover.py` are the Media page's backend, behind TPCloud's sign-in: what to watch, full film and series libraries, series episodes, Netflix-style recommendations (Radarr's discover proxy + optional TMDB API for genres, personalised picks and regional streaming platforms), live Prowlarr indexer availability with disk caching, search and requests, downloads, persistent disk-cached posters and backdrops, and per-device Jellyfin sessions for browsers, phones and TVs.
-- `remux.py` turns Blu-ray streams into MKV without re-encoding, with the film's own English track first, and `subtitles.py` reads a disc's picture subtitles with Tesseract into an `.en.srt` beside the video. Everything starts in English with English subtitles, as text, so showing them never re-encodes the video.
-- `archive.py` keeps each account's archive in its own SQLite file, copying progress from Jellyfin every minute (TVs included) and giving it back when an uninstalled title returns. `uninstall.py` removes the library file, Radarr's or Sonarr's entry and the download it was hard-linked to, unless that download also holds something else.
-- `web-src/` is the Media page (Vue, built with TPCloud's own `web/ui` and `AppSidebar`): Home, Films, Series, Archive, Explore (Full catalog & In my indexers modes, genre/rating/era filters and "What to watch?"), Search, Downloads and Settings, plus an integrated fullscreen player backed by Jellyfin's Direct Play and HLS streaming engine (`hls.js`) without showing Jellyfin's native UI.
-- Jellyfin needs fontconfig and freetype, which servers often lack: the module brings Debian's (bookworm) and gives them to Jellyfin alone, so nothing gets installed on the system.
+## Architecture
 
-Everything lives in one storage folder (by default `media/` on TPCloud's files disk, included in its backups): `downloads/` and `library/{movies,series}`, on the same disk so finished downloads are hard-linked into the library instead of copied. Native web consoles (`/media/jellyfin/web`, Sonarr, Radarr, Prowlarr, qBittorrent) are restricted to TPCloud admins, while Jellyfin's API and streaming work over both local and public TPCloud addresses so phones, browsers and TVs work anywhere.
+TPCloud reads the manifest, downloads each app, runs it on `127.0.0.1` and puts its gateway in front. Sonarr, Radarr, Prowlarr and qBittorrent are only for admins, while Jellyfin's API also answers phones and TVs directly. Downloads and library share one disk, so finished files are hard-linked instead of copied.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/architecture-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/architecture-light.svg" />
+  <img alt="TPMedia repository architecture across the manifest, setup, backend and Media page." src="./assets/architecture-light.svg" width="840" />
+</picture>
+
+<p>
+  <sub>
+    <strong>Browse</strong> &nbsp;·&nbsp;
+    <a href="tpcloud-module.json">tpcloud-module.json</a> &nbsp;·&nbsp;
+    <a href="run.py">run.py</a> &nbsp;·&nbsp;
+    <a href="setup.py">setup.py</a> &nbsp;·&nbsp;
+    <a href="jellyfin.py">jellyfin.py</a> &nbsp;·&nbsp;
+    <a href="api/">api</a> &nbsp;·&nbsp;
+    <a href="discover.py">discover.py</a> &nbsp;·&nbsp;
+    <a href="remux.py">remux.py</a> &nbsp;·&nbsp;
+    <a href="subtitles.py">subtitles.py</a> &nbsp;·&nbsp;
+    <a href="archive.py">archive.py</a> &nbsp;·&nbsp;
+    <a href="uninstall.py">uninstall.py</a> &nbsp;·&nbsp;
+    <a href="web-src/">web-src</a>
+  </sub>
+</p>
+
+## How it was built
+
+Started on 22 December 2026 as the project that shaped TPCloud's external modules, alongside Claude. Most of the work since then has gone into playback: getting 4K HDR Blu-rays to reach browsers and TVs untouched from a Raspberry Pi 5. The archive and its ratings arrived in `v0.3.0`.
 
 ## How to run
 
-On a TPCloud server (0.11.1 or newer):
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/run-server-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/run-server-light.svg" />
+  <img alt="01 Server: add the module, add your indexers in Prowlarr, open /media." src="./assets/run-server-light.svg" width="840" />
+</picture>
 
 ```bash
 sudo tpcloud module add mtaibo/tpmedia
 ```
 
-Then open `/media/` on your TPCloud address. `sudo tpcloud module update media` updates it, `sudo tpcloud module remove media` turns it off (the library is never deleted).
+To update it later:
+
+```bash
+sudo tpcloud module update media
+```
+
+`sudo tpcloud module remove media` turns it off and never deletes the library. To set up a TPCloud server first, see **[tpcloud.migueltaibo.com](https://tpcloud.migueltaibo.com)**.
+
+---
+
+<sub>Part of <a href="https://www.migueltaibo.com">migueltaibo.com</a> &nbsp;·&nbsp; <a href="https://github.com/mtaibo">GitHub</a> &nbsp;·&nbsp; <a href="https://github.com/mtaibo/tpcloud">TPCloud</a></sub>

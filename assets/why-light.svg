@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 192" width="840" height="192" role="img" aria-label="Why TPMedia was built: one command, all wired, one sign-in, plays without re-encoding, nothing watched is lost.">
+  <rect x="0.5" y="0.5" width="839" height="191" rx="12" fill="#fafafa" stroke="#d6dae2" stroke-width="1" />
+  <line x1="0.5" y1="96" x2="839.5" y2="96" stroke="#d6dae2" stroke-width="1" />
+  <line x1="420" y1="0.5" x2="420" y2="191.5" stroke="#d6dae2" stroke-width="1" />
+  <text x="24" y="28" fill="#2457d6" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="600">01</text>
+  <text x="24" y="49" fill="#101113" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" letter-spacing="-0.2">One command, all wired</text>
+  <text x="24" y="69" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Five apps installed, connected to each other and configured by</text>
+  <text x="24" y="84" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">tpcloud module add, with nothing to click through.</text>
+  <text x="444" y="28" fill="#2457d6" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="600">02</text>
+  <text x="444" y="49" fill="#101113" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" letter-spacing="-0.2">One sign-in</text>
+  <text x="444" y="69" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">TPCloud accounts everywhere: the apps have no logins of their own</text>
+  <text x="444" y="84" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">and Jellyfin gets its users from TPCloud.</text>
+  <text x="24" y="123" fill="#2457d6" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="600">03</text>
+  <text x="24" y="144" fill="#101113" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" letter-spacing="-0.2">Plays without re-encoding</text>
+  <text x="24" y="164" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Blu-ray streams become MKV and subtitles become text, so a</text>
+  <text x="24" y="179" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Raspberry Pi only has to serve the file.</text>
+  <text x="444" y="123" fill="#2457d6" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="600">04</text>
+  <text x="444" y="144" fill="#101113" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" letter-spacing="-0.2">Nothing watched is lost</text>
+  <text x="444" y="164" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Uninstalling frees the disk but keeps the rating, the poster and</text>
+  <text x="444" y="179" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">where it was left, for when it comes back.</text>
+</svg>

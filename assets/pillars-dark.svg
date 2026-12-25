@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 273" width="840" height="273" role="img" aria-label="TPMedia pillars: Watch, Explore, Archive, Uninstall.">
+  <rect x="0.5" y="0.5" width="839" height="272" rx="12" fill="#121317" stroke="#282c35" stroke-width="1" />
+  <text x="24" y="24" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.5">PILLAR</text>
+  <text x="232" y="24" fill="#8b949e" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.5">WHAT YOU GET</text>
+  <line x1="0.5" y1="36" x2="839.5" y2="36" stroke="#282c35" stroke-width="1" />
+  <text x="24" y="61" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="-0.15">Watch</text>
+  <text x="24" y="78" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">Home · Films · Series</text>
+  <text x="232" y="61" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Built-in full-screen player with audio, subtitle and quality pickers,</text>
+  <text x="232" y="78" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">and progress shared with phones and TVs.</text>
+  <line x1="24" y1="95" x2="816" y2="95" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="120" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="-0.15">Explore</text>
+  <text x="24" y="137" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">Explore · Search</text>
+  <text x="232" y="120" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Recommendations with genre, rating and era filters, live availability in</text>
+  <text x="232" y="137" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">your indexers and one-tap requests.</text>
+  <line x1="24" y1="154" x2="816" y2="154" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="179" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="-0.15">Archive</text>
+  <text x="24" y="196" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">ratings · progress</text>
+  <text x="232" y="179" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Every title each account has watched, rated out of five stars,</text>
+  <text x="232" y="196" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">even after it has been uninstalled.</text>
+  <line x1="24" y1="213" x2="816" y2="213" stroke="#1d2027" stroke-width="1" />
+  <text x="24" y="238" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="-0.15">Uninstall</text>
+  <text x="24" y="255" fill="#6895fa" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5">library · downloads</text>
+  <text x="232" y="238" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">Admins remove a title, its Radarr or Sonarr entry and its download in one</text>
+  <text x="232" y="255" fill="#9ea3ae" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="12.5">step, so the space is really freed.</text>
+</svg>

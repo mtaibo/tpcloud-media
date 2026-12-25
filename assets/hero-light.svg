@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 94" width="840" height="94" role="img" aria-label="TPMedia: Films and series on my own server, from request to playing.">
+  <rect x="0.5" y="8.5" width="58" height="58" rx="13" fill="#ffffff" stroke="#d6dae2" stroke-width="1" />
+  <g transform="translate(11.5 19.5) scale(1.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="#101113" /><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4" stroke="#101113" /><path d="M10.8 9.6v4.8l3.4-2.4z" fill="#2457d6" stroke="#2457d6" /></g>
+  <text x="76" y="38" fill="#101113" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="32" font-weight="600" letter-spacing="-0.9">TPMedia</text>
+  <text x="76" y="61" fill="#525660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" letter-spacing="-0.15">Films and series on my own server, from request to playing.</text>
+  <line x1="0" y1="84" x2="840" y2="84" stroke="#d6dae2" stroke-width="1" />
+  <rect x="0" y="83" width="58" height="2" rx="1" fill="#2457d6" />
+</svg>
