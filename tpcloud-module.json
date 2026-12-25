@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "media",
-  "title": "Media",
+  "title": "TPMedia",
   "description": "Films and series, from request to playing",
   "version": "0.2.13",
   "icon": "film",

@@ -1,4 +1,4 @@
-# TPCloud Media
+# TPMedia
 
 <p>
   <a href="https://github.com/mtaibo/tpcloud">TPCloud</a> &nbsp;·&nbsp;
@@ -31,7 +31,7 @@ Everything lives in one storage folder (by default `media/` on TPCloud's files d
 On a TPCloud server (0.11.1 or newer):
 
 ```bash
-sudo tpcloud module add mtaibo/tpcloud-media
+sudo tpcloud module add mtaibo/tpmedia
 ```
 
 Then open `/media/` on your TPCloud address. `sudo tpcloud module update media` updates it, `sudo tpcloud module remove media` turns it off (the library is never deleted).

@@ -360,7 +360,7 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
           maxMaxBufferLength: highBitrate ? 12 : 30,
           backBufferLength: highBitrate ? 10 : 15,
           xhrSetup: xhr => {
-            xhr.setRequestHeader('Authorization', `MediaBrowser Client="TPCloud Media", Device="Web", DeviceId="${jfSession.device_id}", Version="2.0", Token="${jfSession.token}"`)
+            xhr.setRequestHeader('Authorization', `MediaBrowser Client="TPMedia", Device="Web", DeviceId="${jfSession.device_id}", Version="2.0", Token="${jfSession.token}"`)
           },
         })
         hls.on(Hls.Events.MANIFEST_PARSED, () => {

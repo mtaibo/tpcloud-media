@@ -20,7 +20,7 @@ from common import HTTPError, api_key, base, downloads, library, log, read_state
 
 KEYS = {k: api_key(v) for k, v in secrets().items()}
 JF_ADMIN = "tpcloud"
-JF_CLIENT = 'MediaBrowser Client="TPCloud Media", Device="TPCloud", DeviceId="tpcloud-media-setup", Version="1.0"'
+JF_CLIENT = 'MediaBrowser Client="TPMedia", Device="TPCloud", DeviceId="tpcloud-media-setup", Version="1.0"'
 
 
 def arr(app: str, method: str, path: str, body=None):

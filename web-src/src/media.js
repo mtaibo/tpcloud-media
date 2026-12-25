@@ -35,7 +35,7 @@ export async function getJellyfinSession(force = false) {
 }
 
 export function jfAuthHeader(session) {
-  return `MediaBrowser Client="TPCloud Media", Device="Web", DeviceId="${session.device_id}", Version="2.0", Token="${session.token}"`
+  return `MediaBrowser Client="TPMedia", Device="Web", DeviceId="${session.device_id}", Version="2.0", Token="${session.token}"`
 }
 
 export async function jfFetch(session, path, { method = 'GET', body, keepalive = false, signal } = {}) {
@@ -165,7 +165,7 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
   if (transcodeConditions.length) hlsTranscodeProfile.Conditions = transcodeConditions
 
   return {
-    Name: 'TPCloud Media Web',
+    Name: 'TPMedia Web',
     MaxStreamingBitrate: maxBitrate,
     MaxStaticBitrate: 100_000_000,
     MusicStreamingTranscodingBitrate: 384000,

@@ -221,7 +221,7 @@ def _fetch_remote_image(url: str) -> bytes | None:
         return None
     if (urllib.parse.urlsplit(url).hostname or "") not in IMAGE_HOSTS:
         return None
-    req = urllib.request.Request(url, headers={"User-Agent": "TPCloud-Media"})
+    req = urllib.request.Request(url, headers={"User-Agent": "TPMedia"})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             kind = r.headers.get("Content-Type", "")
@@ -949,7 +949,7 @@ def image(url: str) -> tuple[bytes, str]:
         with open(path, "rb") as f:
             data = f.read()
         return data, _sniff_image_type(data)
-    req = urllib.request.Request(url, headers={"User-Agent": "TPCloud-Media"})
+    req = urllib.request.Request(url, headers={"User-Agent": "TPMedia"})
     with urllib.request.urlopen(req, timeout=15) as r:
         data = r.read(5 * 1024 * 1024)
         kind = r.headers.get("Content-Type", "image/jpeg")

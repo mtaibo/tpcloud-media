@@ -1,4 +1,4 @@
-"""Discover & recommendations engine for TPCloud Media.
+"""Discover & recommendations engine for TPMedia.
 
 Combines:
 - Optional TMDB API (v3 key or v4 bearer token, stored in <data>/state.json): full Netflix-style
@@ -170,7 +170,7 @@ def tmdb_get(path: str, params: dict | None = None, ttl: float = TMDB_TTL):
     cached = _cache_read(cache_key, ttl)
     if cached is not None:
         return cached
-    headers = {"Accept": "application/json", "User-Agent": "TPCloud-Media"}
+    headers = {"Accept": "application/json", "User-Agent": "TPMedia"}
     # Accept both TMDB v4 Bearer tokens (JWT) and v3 short API keys.
     if len(key) > 60 or key.startswith("eyJ"):
         headers["Authorization"] = f"Bearer {key}"

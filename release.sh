@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publishes the module: tpcloud-module.tar.gz (the manifest, its scripts and the built Media page)
 # and SHA256SUMS, as the
-# GitHub release v<version> of the manifest. `tpcloud module add mtaibo/tpcloud-media` reads them.
+# GitHub release v<version> of the manifest. `tpcloud module add mtaibo/tpmedia` reads them.
 #
 #   ./release.sh           the version in tpcloud-module.json (must not be released yet)
 #   ./release.sh --check   only builds dist/, publishes nothing
@@ -19,5 +19,5 @@ tar --exclude=__pycache__ -czf dist/tpcloud-module.tar.gz "${files[@]}"
 echo "  built dist/ for $version: $(cut -c1-16 dist/SHA256SUMS)…"
 [[ "${1:-}" == --check ]] && exit 0
 git push -q origin main
-gh release create "v$version" dist/tpcloud-module.tar.gz dist/SHA256SUMS --title "TPCloud Media $version" --notes "Install or update on a TPCloud server: \`sudo tpcloud module add mtaibo/tpcloud-media\`."
-echo "  ✓ TPCloud Media $version is out"
+gh release create "v$version" dist/tpcloud-module.tar.gz dist/SHA256SUMS --title "TPMedia $version" --notes "Install or update on a TPCloud server: \`sudo tpcloud module add mtaibo/tpmedia\`."
+echo "  ✓ TPMedia $version is out"

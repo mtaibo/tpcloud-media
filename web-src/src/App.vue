@@ -113,7 +113,7 @@ onMounted(async () => {
 <template>
   <div v-if="ready" class="shell">
     <AppSidebar
-      title="Media"
+      title="TPMedia"
       brand-icon="film"
       brand-gradient="linear-gradient(180deg, #ff6961, #ff3b30)"
       :user="user"

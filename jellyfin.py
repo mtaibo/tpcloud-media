@@ -18,7 +18,7 @@ from common import DATA, base, log, read_state, request
 from common import secrets as module_secrets
 
 ADMIN = "tpcloud"
-CLIENT = 'MediaBrowser Client="TPCloud Media", Device="TPCloud", DeviceId="tpcloud-media-{who}", Version="1.0"'
+CLIENT = 'MediaBrowser Client="TPMedia", Device="TPCloud", DeviceId="tpcloud-media-{who}", Version="1.0"'
 _lock = threading.RLock()
 _admin = {"token": None}
 _server_id = {"value": None}
