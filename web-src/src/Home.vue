@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import Icon from '@ui/Icon.vue'
 import { t } from '@ui/i18n.js'
+import ArchiveCard from './ArchiveCard.vue'
 import MediaIcon from './MediaIcon.vue'
 import PosterCard from './PosterCard.vue'
 import { get } from './media.js'
@@ -9,17 +10,19 @@ import { get } from './media.js'
 const props = defineProps({
   refresh: { type: Number, default: 0 },
 })
-const emit = defineEmits(['navigate', 'play', 'info'])
+const emit = defineEmits(['navigate', 'play', 'info', 'archive'])
 
 const CACHE_KEY = 'tpcloud-media-home-v2'
 const data = ref(null)
 const failed = ref('')
+const archive = ref([])
 
 try {
   data.value = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')
 } catch { /* nothing cached yet */ }
 
 async function load() {
+  get('/archive').then(r => { archive.value = r.items.slice(0, 20) }).catch(() => {})
   try {
     const fresh = await get('/home')
     data.value = fresh
@@ -33,7 +36,7 @@ async function load() {
 onMounted(load)
 watch(() => props.refresh, load)
 
-const empty = d => d && !d.resume.length && !d.movies.length && !d.series.length
+const empty = d => d && !archive.value.length && !d.resume.length && !d.movies.length && !d.series.length
 </script>
 
 <template>
@@ -132,6 +135,19 @@ const empty = d => d && !d.resume.length && !d.movies.length && !d.series.length
           @play="emit('play', $event)"
           @info="emit('info', $event)"
         />
+      </div>
+    </section>
+
+    <section v-if="archive.length" class="shelf-section">
+      <div class="shelf-head">
+        <h2 class="title-2">{{ t('Archive', 'Archivo') }}</h2>
+        <button type="button" class="btn btn-plain see-all" @click="emit('navigate', 'archive')">
+          {{ t('See all', 'Ver todo') }}
+          <Icon name="chevron-right" :size="15" :weight="2.4" />
+        </button>
+      </div>
+      <div class="shelf">
+        <ArchiveCard v-for="a in archive" :key="a.archive_id" :item="a" compact @open="emit('archive', $event)" />
       </div>
     </section>
   </template>

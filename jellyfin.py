@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.parse
 
+import archive
 from common import DATA, base, log, read_state, request
 from common import secrets as module_secrets
 
@@ -193,6 +194,7 @@ def sync(accounts: list) -> None:
                 if account is None:
                     call("DELETE", f"/Users/{entry['jf_id']}", token=admin_token())
                     del users[key]
+                    archive.forget(key)
                     _verified.pop(key, None)
                     changed = True
                     log(f"jellyfin: removed {entry['name']} (account gone)")

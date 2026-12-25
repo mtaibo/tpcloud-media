@@ -8,7 +8,7 @@ import DiscoverSheet from './DiscoverSheet.vue'
 import { get } from './media.js'
 
 defineProps({ status: { type: Object, default: null } })
-const emit = defineEmits(['play', 'info', 'open-settings', 'requested'])
+const emit = defineEmits(['play', 'info', 'open-settings', 'requested', 'archived'])
 
 const q = ref(sessionStorage.getItem('media-q') || '')
 const kindFilter = ref('all') // all | movie | series
@@ -124,6 +124,7 @@ const label = r => ({
     @play="emit('play', $event)"
     @info="emit('info', $event)"
     @requested="emit('requested', $event)"
+    @archived="emit('archived')"
     @open-settings="emit('open-settings')"
   />
 </template>

@@ -8,6 +8,8 @@ import TabBar from '@ui/TabBar.vue'
 import { api, signOut } from '@ui/api.js'
 import { syncLang, t } from '@ui/i18n.js'
 import MediaIcon from './MediaIcon.vue'
+import Archive from './Archive.vue'
+import ArchiveSheet from './ArchiveSheet.vue'
 import Home from './Home.vue'
 import Library from './Library.vue'
 import Discover from './Discover.vue'
@@ -18,7 +20,7 @@ import ItemSheet from './ItemSheet.vue'
 import Player from './Player.vue'
 import { bytes, get } from './media.js'
 
-const VALID_TABS = new Set(['home', 'movies', 'series', 'discover', 'search', 'downloads', 'settings'])
+const VALID_TABS = new Set(['home', 'movies', 'series', 'archive', 'discover', 'search', 'downloads', 'settings'])
 const initial = location.hash.slice(1)
 const tab = ref(VALID_TABS.has(initial) ? initial : 'home')
 
@@ -29,12 +31,15 @@ const refreshKey = ref(0)
 
 // Detail sheet (series episodes or movie info) and fullscreen integrated player.
 const sheetItem = ref(null)
+const justFinished = ref(false)
+const archivedItem = ref(null) // one that's only in the archive
 const playerState = ref(null) // { item, restart }
 
 const librarySections = computed(() => [
   { id: 'home', label: t('Home', 'Inicio'), icon: 'house', kind: 'ui' },
   { id: 'movies', label: t('Films', 'Películas'), icon: 'film', kind: 'ui' },
   { id: 'series', label: t('Series', 'Series'), icon: 'tv', kind: 'media' },
+  { id: 'archive', label: t('Archive', 'Archivo'), icon: 'tray', kind: 'ui' },
 ])
 
 const discoverSections = computed(() => [
@@ -51,7 +56,7 @@ const mobileTabs = computed(() => [
   { id: 'settings', label: t('Settings', 'Ajustes'), icon: 'gear' },
 ])
 
-const mobileActive = computed(() => (['movies', 'series'].includes(tab.value) ? 'home' : tab.value))
+const mobileActive = computed(() => (['movies', 'series', 'archive'].includes(tab.value) ? 'home' : tab.value))
 
 const usedPct = computed(() => {
   const d = status.value?.disk
@@ -73,12 +78,23 @@ function playItem(item, { restart = false } = {}) {
 }
 
 function openInfo(item) {
+  justFinished.value = false
   sheetItem.value = item
 }
 
-function onPlayerClose(stoppedPromise) {
+function openArchived(item) {
+  if (item.installed) openInfo(item)
+  else archivedItem.value = item
+}
+
+function onPlayerClose(stoppedPromise, finished) {
+  const watched = playerState.value?.item
   playerState.value = null
   const refresh = () => {
+    if (finished && watched?.kind === 'movie') {
+      justFinished.value = true
+      sheetItem.value = watched
+    }
     refreshKey.value++
     refreshStatus()
   }
@@ -175,6 +191,13 @@ onMounted(async () => {
           @navigate="go"
           @play="playItem"
           @info="openInfo"
+          @archive="openArchived"
+        />
+        <Archive
+          v-else-if="tab === 'archive'"
+          :refresh="refreshKey"
+          @open="openArchived"
+          @search="go('search')"
         />
         <Library
           v-else-if="tab === 'movies' || tab === 'series'"
@@ -192,6 +215,7 @@ onMounted(async () => {
           @info="openInfo"
           @open-settings="go('settings')"
           @requested="refreshStatus"
+          @archived="refreshKey++"
         />
         <Search
           v-else-if="tab === 'search'"
@@ -200,6 +224,7 @@ onMounted(async () => {
           @info="openInfo"
           @open-settings="go('settings')"
           @requested="refreshStatus"
+          @archived="refreshKey++"
         />
         <Downloads
           v-else-if="tab === 'downloads'"
@@ -220,9 +245,17 @@ onMounted(async () => {
   <ItemSheet
     :item="sheetItem"
     :admin="Boolean(status?.admin)"
+    :finished="justFinished"
     @close="sheetItem = null"
     @play="playItem"
     @changed="onLibraryChanged"
+  />
+
+  <ArchiveSheet
+    :item="archivedItem"
+    @close="archivedItem = null"
+    @changed="onLibraryChanged"
+    @requested="refreshStatus"
   />
 
   <Player

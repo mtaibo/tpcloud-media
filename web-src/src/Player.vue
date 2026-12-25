@@ -543,6 +543,7 @@ function closePlayer() {
   // Snapshot exact playback position BEFORE destroyStream() clears <video> src.
   const snap = { sess: jfSession, msid: mediaSourceId, psid: playSessionId, ticks: currentTicks() }
   const wasStarted = reportedStart
+  const finished = duration.value > 0 && currentTime.value / duration.value >= 0.9
   playSessionId = ''
   destroyStream()
   if (document.fullscreenElement) {
@@ -557,7 +558,7 @@ function closePlayer() {
     }
     await stopEncoding(snap.sess, snap.psid)
   })()
-  emit('close', done)
+  emit('close', done, finished)
 }
 
 function playNext() {

@@ -6,13 +6,14 @@ import Spinner from '@ui/Spinner.vue'
 import { toast } from '@ui/dialog.js'
 import { t } from '@ui/i18n.js'
 import MediaIcon from './MediaIcon.vue'
+import RateBlock from './RateBlock.vue'
 import { get, post } from './media.js'
 
 const props = defineProps({
   item: { type: Object, default: null },
   surpriseMode: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'play', 'info', 'requested', 'another', 'open-settings'])
+const emit = defineEmits(['close', 'play', 'info', 'requested', 'another', 'open-settings', 'archived'])
 
 const open = computed({
   get: () => Boolean(props.item),
@@ -93,6 +94,16 @@ function playNow() {
   else emit('play', target)
 }
 
+const rateTarget = computed(() => {
+  const r = props.item
+  if (r.jellyfin_id) return { item_id: r.jellyfin_id }
+  return {
+    kind: r.kind,
+    tmdb_id: r.tmdb_id || (r.kind === 'movie' ? r.id : null) || null,
+    tvdb_id: r.tvdb_id || (r.kind === 'series' && !r.tmdb_id ? r.id : null) || null,
+  }
+})
+
 const stateLabel = computed(() => ({
   available: t('In your library', 'En tu biblioteca'),
   downloading: t('Downloading now', 'Descargándose ahora'),
@@ -146,6 +157,15 @@ const stateLabel = computed(() => ({
           </div>
         </div>
       </div>
+
+      <RateBlock
+        class="mine"
+        :key="`${item.kind}-${item.tmdb_id || item.tvdb_id || item.id}`"
+        :target="rateTarget"
+        :value="item.my_rating"
+        :title="item.my_rating ? '' : t('Seen it? Rate it and it goes to your archive', '¿Ya la has visto? Ponle nota y va a tu archivo')"
+        @rated="r => { item.my_rating = r.my_rating; emit('archived') }"
+      />
 
       <p v-if="item.overview" class="callout overview">{{ item.overview }}</p>
 
@@ -248,6 +268,8 @@ const stateLabel = computed(() => ({
 }
 .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .overview { color: var(--label); line-height: 1.42; }
+
+.mine { padding: 12px 16px; border-radius: 18px; background: var(--cell); }
 
 .avail-card {
   border-radius: 18px;

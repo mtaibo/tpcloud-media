@@ -10,7 +10,7 @@ import DiscoverSheet from './DiscoverSheet.vue'
 import { get } from './media.js'
 
 const props = defineProps({ status: { type: Object, default: null } })
-const emit = defineEmits(['play', 'info', 'open-settings', 'requested'])
+const emit = defineEmits(['play', 'info', 'open-settings', 'requested', 'archived'])
 
 const mode = ref(props.status?.discover?.default_mode || 'catalog') // catalog | indexers
 const kind = ref('movie') // movie | series
@@ -311,6 +311,7 @@ const cardBadge = item => {
     @play="emit('play', $event)"
     @info="emit('info', $event)"
     @requested="emit('requested', $event)"
+    @archived="emit('archived')"
     @another="surprise"
     @open-settings="emit('open-settings')"
   />

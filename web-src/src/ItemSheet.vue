@@ -6,11 +6,13 @@ import Spinner from '@ui/Spinner.vue'
 import { confirmDestructive, toast } from '@ui/dialog.js'
 import { t } from '@ui/i18n.js'
 import MediaIcon from './MediaIcon.vue'
+import RateBlock from './RateBlock.vue'
 import { del, formatSize, get, post } from './media.js'
 
 const props = defineProps({
   item: { type: Object, default: null },
   admin: { type: Boolean, default: false },
+  finished: { type: Boolean, default: false }, // just watched to the end
 })
 const emit = defineEmits(['close', 'play', 'changed'])
 
@@ -114,21 +116,23 @@ async function removeItem() {
   const name = detail.value.name || ''
   const isSeries = detail.value.kind === 'series'
   const ok = await confirmDestructive(
-    t(`Delete “${name}”?`, `¿Eliminar «${name}»?`),
+    t(`Uninstall “${name}”?`, `¿Desinstalar «${name}»?`),
     isSeries
-      ? t('All episodes will be deleted from disk and removed from your library. This cannot be undone.', 'Se borrarán todos los episodios del disco y se quitará de la biblioteca. Esta acción no se puede deshacer.')
-      : t('The film files will be deleted from disk and removed from your library. This cannot be undone.', 'Se borrarán los archivos de la película del disco y se quitará de la biblioteca. Esta acción no se puede deshacer.'),
-    t('Delete', 'Eliminar'),
+      ? t('Every episode and its downloads are deleted from the disk for everyone. Your rating and what you’ve watched stay in the archive.', 'Se borran del disco todos los episodios y sus descargas, para todos. Tu nota y lo que has visto se quedan en el archivo.')
+      : t('The film and its download are deleted from the disk for everyone. Your rating and where you stopped stay in the archive.', 'Se borran del disco la película y su descarga, para todos. Tu nota y el punto en que la dejaste se quedan en el archivo.'),
+    t('Uninstall', 'Desinstalar'),
   )
   if (!ok) return
   busyDelete.value = true
   try {
-    await del(`/item/${detail.value.id}`)
-    toast(t('Removed from library', 'Eliminada de la biblioteca'))
+    const r = await del(`/item/${detail.value.id}`)
+    const freed = formatSize(r.freed_bytes) || '0 GB'
+    if (r.kept_bytes) toast(t(`Uninstalled, but ${formatSize(r.kept_bytes)} are still used by another download`, `Desinstalada, pero ${formatSize(r.kept_bytes)} siguen ocupados por otra descarga`), 'warning')
+    else toast(t(`In the archive. ${freed} freed`, `Guardada en el archivo. ${freed} liberados`))
     emit('changed')
     emit('close')
   } catch (e) {
-    toast(e.message, 'warning')
+    toast(e.message === 'playing_now' ? t('Someone is watching it right now', 'Alguien la está viendo ahora mismo') : e.message, 'warning')
   } finally {
     busyDelete.value = false
   }
@@ -190,16 +194,23 @@ async function removeItem() {
         <button
           v-if="admin"
           type="button"
-          class="btn btn-bordered medium icon-pill delete-btn"
-          :title="t('Delete from library', 'Eliminar de la biblioteca')"
-          :aria-label="t('Delete from library', 'Eliminar de la biblioteca')"
+          class="btn btn-bordered medium delete-btn"
           :disabled="busyDelete"
           @click="removeItem"
         >
           <Spinner v-if="busyDelete" :size="16" />
           <Icon v-else name="trash" :size="18" />
+          {{ t('Uninstall', 'Desinstalar') }}
         </button>
       </div>
+
+      <RateBlock
+        class="mine"
+        :target="{ item_id: detail.id }"
+        :value="detail.my_rating"
+        :title="finished ? t('What did you think of it?', '¿Qué te ha parecido?') : ''"
+        @rated="r => { detail.my_rating = r.my_rating; if (r.my_rating && finished) detail.played = true; emit('changed') }"
+      />
 
       <p v-if="detail.overview" class="callout overview">{{ detail.overview }}</p>
 
@@ -290,6 +301,8 @@ async function removeItem() {
 .delete-btn { color: var(--red); }
 .delete-btn:hover { background: color-mix(in srgb, var(--red) 12%, transparent); }
 
+
+.mine { padding: 12px 16px; border-radius: 18px; background: var(--cell); }
 .overview { color: var(--label); line-height: 1.4; }
 .file-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .file-pill {
