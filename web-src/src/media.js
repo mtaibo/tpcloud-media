@@ -136,9 +136,12 @@ export function buildDeviceProfile(video, maxBitrate = 140_000_000, { forceH264 
   ]
 
   if (canHevc) {
+    // Blu-ray's dual-layer Dolby Vision (profile 7, «WithEL») isn't listed: no browser decodes it, and
+    // listing it makes Jellyfin send it labelled as Dolby Vision. Left out, Jellyfin takes the Dolby
+    // Vision layer off while remuxing and the browser gets plain HDR10.
     const hevcConditions = [
       { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false },
-      { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG|DOVI|DOVIWithHDR10|DOVIWithHLG|DOVIWithSDR|DOVIWithHDR10Plus|DOVIWithEL|DOVIWithELHDR10Plus|DOVIInvalid', IsRequired: false },
+      { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10|HDR10Plus|HLG|DOVI|DOVIWithHDR10|DOVIWithHLG|DOVIWithSDR|DOVIWithHDR10Plus', IsRequired: false },
       { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '186', IsRequired: false },
       { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
     ]
