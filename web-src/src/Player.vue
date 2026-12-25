@@ -167,6 +167,22 @@ function attachSubtitles(streams, sourceId, token) {
   applySubtitleSelection()
 }
 
+// Every title starts in English with English subtitles: the film's own sound, never a narration for
+// blind people or a commentary, and only text subtitles, which leave the video as it is.
+const NOT_THE_FILM = /descri|narrat|comment|visual/i
+const isEnglish = s => ['eng', 'en'].includes(s.lang.toLowerCase())
+
+function englishAudio(tracks) {
+  const film = tracks.filter(a => a.spoken)
+  const english = film.filter(isEnglish)
+  return (english.find(a => a.isDefault) || english[0] || film.find(a => a.isDefault) || film[0])?.index ?? null
+}
+
+function englishText(tracks) {
+  const text = tracks.filter(s => !s.burnIn && !s.forced && isEnglish(s))
+  return (text.find(s => !s.sdh) || text[0])?.index ?? -1
+}
+
 function applySubtitleSelection() {
   const v = video.value
   if (!v) return
@@ -218,6 +234,7 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
       AllowAudioStreamCopy: true,
       DeviceProfile: profile,
     }
+    if (mediaSourceId) body.MediaSourceId = mediaSourceId // without it Jellyfin ignores the tracks asked for
     if (audioIndex !== null) body.AudioStreamIndex = audioIndex
     // Only request server-side subtitle burn-in for image-based subtitles; text subs load as VTT.
     if (subIndex !== null && subIndex >= 0 && chosenSubObj?.burnIn) {
@@ -251,8 +268,9 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
         label: s.DisplayTitle || s.Language || `Audio ${s.Index}`,
         lang: s.Language || '',
         isDefault: Boolean(s.IsDefault),
+        spoken: !NOT_THE_FILM.test(`${s.Title || ''} ${s.DisplayTitle || ''}`),
       }))
-    subtitleTracks.value = streams
+    const subs = streams
       .filter(s => s.Type === 'Subtitle')
       .map(s => {
         const burnIn = s.DeliveryMethod === 'Encode' || ['pgssub', 'dvdsub', 'dvbsub'].includes((s.Codec || '').toLowerCase())
@@ -263,19 +281,30 @@ async function startPlayback({ startSeconds = null, audioIndex = null, subIndex 
           index: s.Index,
           label: s.DisplayTitle || s.Language || `Sub ${s.Index}`,
           lang: s.Language || '',
+          forced: Boolean(s.IsForced) || /forced/i.test(s.Title || ''),
+          sdh: Boolean(s.IsHearingImpaired),
           burnIn,
           url,
         }
       })
+    // Subtitles that are images have to be painted into the video, a full re-encode: they aren't
+    // offered when the same language is there as text.
+    subtitleTracks.value = subs.filter(s => !s.burnIn || !subs.some(o => !o.burnIn && !o.forced && o.lang === s.lang))
 
     if (defaultAudioIndex === null) {
-      defaultAudioIndex = source.DefaultAudioStreamIndex ?? audioTracks.value.find(a => a.isDefault)?.index ?? audioTracks.value[0]?.index ?? null
+      // What the file plays by itself, untouched.
+      defaultAudioIndex = audioTracks.value.find(a => a.isDefault)?.index ?? audioTracks.value[0]?.index ?? null
     }
-    if (audioIndex !== null) {
-      activeAudio.value = audioIndex
-    } else if (activeAudio.value === null) {
-      activeAudio.value = defaultAudioIndex
+    if (audioIndex === null && activeAudio.value === null) {
+      const wanted = englishAudio(audioTracks.value) ?? defaultAudioIndex
+      const given = source.SupportsDirectPlay ? defaultAudioIndex : (source.DefaultAudioStreamIndex ?? defaultAudioIndex)
+      if (subIndex === null) activeSub.value = englishText(subtitleTracks.value)
+      if (wanted !== null && wanted !== given) {
+        return startPlayback({ startSeconds, audioIndex: wanted, subIndex: activeSub.value, bitrate, retried })
+      }
+      activeAudio.value = wanted
     }
+    if (audioIndex !== null) activeAudio.value = audioIndex
     if (subIndex !== null) {
       activeSub.value = subIndex
     }
@@ -650,6 +679,7 @@ watch(() => props.item.id, () => {
   stopped = false
   activeAudio.value = null
   defaultAudioIndex = null
+  mediaSourceId = ''
   forceH264Fallback = false
   activeSub.value = -1
   openMenu.value = ''

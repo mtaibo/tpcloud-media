@@ -113,6 +113,30 @@ def _set_policy(jf_id: str, admin: bool) -> None:
         call("POST", f"/Users/{jf_id}/Policy", policy, token=token)
 
 
+# What every film starts with, on TVs and phones too: English audio and English subtitles. Jellyfin's
+# memory of the last tracks picked for a title is off, or it would win over this.
+LANGUAGES = {
+    "AudioLanguagePreference": "eng",
+    "PlayDefaultAudioTrack": False,
+    "RememberAudioSelections": False,
+    "SubtitleLanguagePreference": "eng",
+    "SubtitleMode": "Always",
+    "RememberSubtitleSelections": False,
+}
+
+
+def _set_languages(entry: dict) -> bool:
+    """Once per person: whoever changes them later in Jellyfin keeps their choice."""
+    if entry.get("languages"):
+        return False
+    token = admin_token()
+    config = call("GET", f"/Users/{entry['jf_id']}", token=token)["Configuration"]
+    config.update(LANGUAGES)
+    call("POST", f"/Users/Configuration?userId={entry['jf_id']}", config, token=token)
+    entry["languages"] = True
+    return True
+
+
 def ensure(account: dict) -> dict:
     """The Jellyfin user of a TPCloud account, made or fixed as needed: {jf_id, name, password}."""
     key = str(account["id"])
@@ -126,6 +150,8 @@ def ensure(account: dict) -> dict:
         existing = {u["Id"]: u for u in call("GET", "/Users", token=token)}
         if entry and entry["jf_id"] in existing:
             _set_policy(entry["jf_id"], bool(account.get("is_admin")))
+            if _set_languages(entry):
+                save(users)
             _verified[key] = now
             return entry
         taken = {u["Name"].lower() for u in existing.values()}
@@ -139,6 +165,8 @@ def ensure(account: dict) -> dict:
         users[key] = entry
         save(users)
         _set_policy(entry["jf_id"], bool(account.get("is_admin")))
+        if _set_languages(entry):
+            save(users)
         _verified[key] = now
         log(f"jellyfin: user {name} for {account['email']}")
         return entry
@@ -200,6 +228,7 @@ def sync(accounts: list) -> None:
                     log(f"jellyfin: removed {entry['name']} (account gone)")
                 else:
                     _set_policy(entry["jf_id"], bool(account.get("is_admin")))
+                    changed = _set_languages(entry) or changed
             except Exception as e:  # Jellyfin restarting: next round
                 log(f"jellyfin: sync of {entry.get('name')}: {e}")
         if changed:

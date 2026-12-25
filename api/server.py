@@ -43,6 +43,7 @@ import archive  # noqa: E402
 import discover  # noqa: E402
 import jellyfin  # noqa: E402
 import remux  # noqa: E402
+import subtitles  # noqa: E402
 import uninstall  # noqa: E402
 from common import DATA, PREFIX, STORAGE, HTTPError, accounts, api_key, base, library, log, port, request, secrets  # noqa: E402
 
@@ -1250,10 +1251,19 @@ def remuxed(kind: str, old: str, new: str) -> None:
         log(f"remux: jellyfin didn't take {new}: {e}")
 
 
+def subtitled(video: str) -> None:
+    """A film or an episode got its .en.srt: Jellyfin looks at it again."""
+    try:
+        jellyfin.api_call("POST", "/Library/Media/Updated", {"Updates": [{"Path": video, "UpdateType": "Modified"}]})
+    except Exception as e:
+        log(f"subtitles: jellyfin didn't take {video}: {e}")
+
+
 if __name__ == "__main__":
     threading.Thread(target=_art_warmer_loop, daemon=True).start()
     jellyfin.sync_forever(accounts)
     remux.forever(remuxed)
+    subtitles.forever(subtitled)
     archive.sync_forever(lambda: [(k, v["jf_id"]) for k, v in jellyfin.load().items()], jellyfin.api_call, _jf_art, _recently_deleted)
     log(f"media api on 127.0.0.1:{port('api')}")
     ThreadingHTTPServer(("127.0.0.1", port("api")), Handler).serve_forever()

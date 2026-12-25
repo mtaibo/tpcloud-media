@@ -2,8 +2,8 @@
 
 TV apps can't take them as they are: Jellyfin ends up re-encoding the whole film, which a small
 server can't do in 4K. The MKV has the same video, the audio and subtitles the disc had, and an
-audio track every TV plays (AC-3, E-AC-3, AAC) as the default one: made from the best track when
-the disc only brings DTS or TrueHD. The download keeps its own file, so it can go on seeding."""
+audio track every TV plays (AC-3, E-AC-3, AAC) as the default one: the film's own English track, made
+from the disc's DTS or TrueHD when it's in one of those. The download keeps its own file, so it can go on seeding."""
 
 from __future__ import annotations
 
@@ -133,12 +133,11 @@ def plan(info: dict, langs: dict[int, str]) -> list[str]:
 
     tracks = [(s, None) for s in audios]
     if audios:
-        main = audios[0]  # a disc's first track is the film's own
-        ready = [s for s in audios if s["codec_name"] in PLAYS_EVERYWHERE and lang(s) == lang(main)
-                 and s["channels"] >= min(main["channels"], 6)]
-        if ready:
-            first = max(ready, key=lambda s: s["channels"])
-            tracks.sort(key=lambda t: t[0] is not first)
+        # The first English track is the film's own. A later one that TVs do play isn't a shortcut:
+        # discs don't say so, but it may be the narration for blind people (Rocky's AC-3 5.1 is).
+        main = next((s for s in audios if lang(s) in ("eng", "en")), audios[0])
+        if main["codec_name"] in PLAYS_EVERYWHERE:
+            tracks.sort(key=lambda t: t[0] is not main)
         else:
             tracks.insert(0, (main, "ac3"))
     for i, (s, encode) in enumerate(tracks):
