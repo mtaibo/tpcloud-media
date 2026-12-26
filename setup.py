@@ -2,7 +2,7 @@
 
 - qBittorrent downloads into storage/downloads, and stops seeding at ratio 1.
 - Sonarr and Radarr send downloads to qBittorrent, file them into storage/library and rename them,
-  and tell Jellyfin to look again after every import.
+  and tell Jellyfin to look again after every import. Radarr gets a 4K profile (quality.py).
 - Prowlarr hands its indexers to Sonarr and Radarr (which indexers is each person's choice: none
   come with the module).
 - Jellyfin gets past its first-run wizard with an account only TPCloud uses, an API key, and the
@@ -16,6 +16,7 @@ import sys
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import quality  # noqa: E402
 from common import HTTPError, api_key, base, downloads, library, log, read_state, request, secrets, wait_for, write_state  # noqa: E402
 
 KEYS = {k: api_key(v) for k, v in secrets().items()}
@@ -268,6 +269,7 @@ def jellyfin() -> str:
 def main() -> None:
     qbittorrent()
     arr_app("radarr", "movies", "radarr", "movieCategory")
+    quality.ensure(arr)
     arr_app("sonarr", "series", "tv-sonarr", "tvCategory")
     prowlarr()
     key = jellyfin()

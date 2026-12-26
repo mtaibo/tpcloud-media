@@ -24,7 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from common import DATA, PREFIX, log, read_state, request, write_state
+from common import DATA, PREFIX, STATE_LOCK, log, read_state, request, write_state
 
 DISCOVER_CACHE = os.path.join(DATA, "cache", "discover")
 AVAIL_FILE = os.path.join(DATA, "cache", "availability.json")
@@ -33,7 +33,6 @@ FEED_TTL = 30 * 60     # 30 minutes for Prowlarr recent feed
 TMDB_TTL = 6 * 3600    # 6 hours for discover/trending lists
 PROVIDERS_TTL = 24 * 3600
 
-_state_lock = threading.RLock()
 _avail_lock = threading.RLock()
 _avail_cache: dict | None = None
 
@@ -83,7 +82,7 @@ YEAR_RE = re.compile(r"\b(19\d{2}|20\d{2})\b")
 # ── Settings ─────────────────────────────────────────────────────────────────────────────
 
 def get_config() -> dict:
-    with _state_lock:
+    with STATE_LOCK:
         cfg = (read_state().get("discover") or {})
         return {
             "tmdb_key": (cfg.get("tmdb_key") or "").strip(),
@@ -102,7 +101,7 @@ def public_config() -> dict:
 
 
 def save_config(updates: dict) -> dict:
-    with _state_lock:
+    with STATE_LOCK:
         state = read_state()
         cfg = dict(state.get("discover") or {})
         if "tmdb_key" in updates and updates["tmdb_key"] is not None:

@@ -46,6 +46,28 @@ async function saveDiscover(clearKey = false) {
   }
 }
 
+// Quality new films are asked for in (admin)
+const films = ref('4k')
+const savingQuality = ref(false)
+
+watch(() => props.status?.quality, cfg => {
+  if (cfg && !savingQuality.value) films.value = cfg.films
+}, { immediate: true })
+
+async function saveQuality() {
+  savingQuality.value = true
+  try {
+    await post('/quality', { films: films.value })
+    toast(t('Quality saved', 'Calidad guardada'))
+    emit('updated')
+  } catch (e) {
+    films.value = props.status?.quality?.films || '4k'
+    toast(e.message, 'warning')
+  } finally {
+    savingQuality.value = false
+  }
+}
+
 async function approve() {
   approving.value = true
   try {
@@ -130,6 +152,20 @@ const usedPct = computed(() => (disk.value?.total ? Math.round(((disk.value.tota
         <ListRow :title="t('Password', 'Contraseña')" :value="creds.password" wrap-value clickable :chevron="false" @click="copy(creds.password)" />
       </template>
       <ListRow v-else :title="t('Show my user and password', 'Ver mi usuario y contraseña')" accent clickable :chevron="false" @click="reveal" />
+    </ListSection>
+
+    <ListSection
+      v-if="status?.admin"
+      :header="t('Quality', 'Calidad')"
+      :footer="t('For films you request from now on. With 4K, a film that only exists in 1080p is downloaded like that and replaced when it comes out in 4K. Series are always in 1080p.', 'Para las películas que pidas a partir de ahora. Con 4K, si una solo está en 1080p se descarga así y se sustituye cuando salga en 4K. Las series van siempre en 1080p.')"
+    >
+      <div class="row no-icon field-row">
+        <label class="row-label" for="films-quality">{{ t('Films', 'Películas') }}</label>
+        <select id="films-quality" v-model="films" class="row-select" :disabled="savingQuality" @change="saveQuality">
+          <option value="4k">{{ t('4K when available', '4K si la hay') }}</option>
+          <option value="1080p">1080p</option>
+        </select>
+      </div>
     </ListSection>
 
     <!-- Discover & TMDB optional configuration -->

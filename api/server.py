@@ -14,6 +14,7 @@ POST /api/rate                   {rating: 1-10 | null, and item_id | archive_id 
 GET  /api/art/<kind>/<id>        cached posters, backdrops and episode thumbs (served from disk)
 GET  /api/search?q=              films (Radarr) and series (Sonarr) to ask for, with library match
 POST /api/request                {kind: movie|series, id}: ask for one (added and searched for)
+POST /api/quality                {films: 4k|1080p}: admin-only, what new films are asked for in
 GET  /api/downloads              what's downloading now
 GET  /api/image?u=               posters from TMDB/TheTVDB for search results, cached on disk
 GET  /api/jellyfin/session       per-device Jellyfin session for the integrated web player
@@ -42,6 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import archive  # noqa: E402
 import discover  # noqa: E402
 import jellyfin  # noqa: E402
+import quality  # noqa: E402
 import remux  # noqa: E402
 import subtitles  # noqa: E402
 import uninstall  # noqa: E402
@@ -118,13 +120,7 @@ def poster(item: dict) -> str | None:
 
 
 def profile_id(app: str) -> int:
-    """HD-1080p when there is one: what most screens play without the server re-encoding it."""
-    profiles = arr(app, "GET", "/qualityprofile")
-    for name in ("HD-1080p", "HD - 720p/1080p", "HD-720p"):
-        found = next((p["id"] for p in profiles if p["name"] == name), None)
-        if found:
-            return found
-    return profiles[0]["id"]
+    return quality.profile_id(arr(app, "GET", "/qualityprofile"), app)
 
 
 def arr_queue(app: str) -> list:
@@ -504,6 +500,7 @@ def status(admin: bool) -> dict:
         "downloads_count": dl_count,
         "disk": {"total": disk.total, "free": disk.free} if disk else None,
         "discover": discover.public_config(),
+        "quality": quality.public_config(),
     }
 
 
@@ -1184,6 +1181,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not admin:
                     raise PermissionError("Admin only")
                 return self.send(200, discover.save_config(self.body()))
+            if method == "POST" and path == "/api/quality":
+                if not admin:
+                    raise PermissionError("Admin only")
+                return self.send(200, quality.save_config(self.body()))
             if method == "POST" and path == "/api/request":
                 b = self.body()
                 return self.send(200, ask_for(

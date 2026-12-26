@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -52,6 +53,10 @@ def library(kind: str) -> str:
 
 def downloads(kind: str) -> str:
     return os.path.join(STORAGE, "downloads", kind)
+
+
+# Held from reading state.json to writing it back.
+STATE_LOCK = threading.RLock()
 
 
 def state_file() -> str:
